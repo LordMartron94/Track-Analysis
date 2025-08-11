@@ -42,7 +42,7 @@ if __name__ == "__main__":
     main_logger = builder \
         .build_gui_output() \
         .build_file_based_output(
-        create_directory=True, use_combined=True, max_logs_to_keep=30, buffer_limit=1500
+        create_directory=True, use_combined=config.development.logging.create_combined_logs, max_logs_to_keep=config.development.logging.max_logs_to_keep, buffer_limit=config.development.logging.file_output_buffer_limit
     ).get_logger(
         min_level=min_log_level
     )
