@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 
+from track_analysis.components.track_analysis.constants import DEFAULT_BENCHMARK_DIR
+
 VERSION_0_SCHEMA = {
     "version": "v0.0.0",
     "elements": {
@@ -20,11 +22,29 @@ VERSION_0_SCHEMA = {
                         "MaxLogsToKeep": {"type": int, "default": 30, "required": False},
                         "FileOutputBufferLimit": {"type": int, "default": 1500, "required": False},
                     }
+                },
+                "Benchmarking": {
+                    "required": False,
+                    "elements": {
+                        "BenchmarkDir": {"type": str, "required": True},
+                        "NumberBenchmarkCalls": {"type": int, "required": False, "default": 1000},
+                        "NumberBenchmarkIterations": {"type": int, "required": False, "default": 10}
+                    }
                 }
             }
         }
     }
 }
+
+@dataclass
+class BenchmarkConfig:
+    benchmark_dir: str = str(DEFAULT_BENCHMARK_DIR)
+
+    number_benchmark_calls: int = 1000
+    """The number of times to execute a given method per benchmark iteration."""
+
+    number_benchmark_iterations: int = 10
+    """The amount of times to run a single benchmark."""
 
 @dataclass
 class LoggingConfig:
@@ -38,6 +58,7 @@ class DevelopmentConfig:
     debug: bool = False
     verbose: bool = False
     logging: LoggingConfig = field(default_factory=LoggingConfig)
+    benchmarking: BenchmarkConfig = field(default_factory=BenchmarkConfig)
 
 @dataclass
 class AppConfig:
