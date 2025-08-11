@@ -1,5 +1,6 @@
 from track_analysis.components.md_common_python.py_common.configuration import TomlConfigurationHandler
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger, HoornLoggerBuilder, LogType
+from track_analysis.components.track_analysis.app import App
 from track_analysis.components.track_analysis.configuration.key_mapping import create_schema_to_field_mapping
 from track_analysis.components.track_analysis.configuration.version_0 import VERSION_0_SCHEMA, AppConfig
 from track_analysis.components.track_analysis.constants import CONFIGURATION_PATH
@@ -46,3 +47,6 @@ if __name__ == "__main__":
     ).get_logger(
         min_level=min_log_level
     )
+
+    app: App = App(main_logger, config)
+    app.run()
