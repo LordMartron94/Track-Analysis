@@ -7,7 +7,7 @@ from track_analysis.components.track_analysis.user_interface.command_interface i
 from track_analysis.components.track_analysis.user_interface.factory.command_factory import CommandFactory
 
 
-class CommandInitiator:
+class CommandLineInitiator:
     """Initiates the command line utility."""
     def __init__(self,
                  logger: HoornLogger,

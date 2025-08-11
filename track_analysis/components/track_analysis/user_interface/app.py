@@ -2,7 +2,7 @@ import traceback
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
 from track_analysis.components.track_analysis.configuration.version_0 import AppConfig
-from track_analysis.components.track_analysis.user_interface.command_initiator import CommandInitiator
+from track_analysis.components.track_analysis.user_interface.command_line_initiator import CommandLineInitiator
 
 
 class App:
@@ -10,7 +10,7 @@ class App:
     def __init__(self, logger: HoornLogger, configuration: AppConfig):
         self._logger = logger
         self._configuration = configuration
-        command_initiator: CommandInitiator = CommandInitiator(logger, configuration, self._on_exit)
+        command_initiator: CommandLineInitiator = CommandLineInitiator(logger, configuration, self._on_exit)
         self._command_interface = command_initiator.initialize()
 
     def run(self) -> None:
