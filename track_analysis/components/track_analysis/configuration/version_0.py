@@ -32,6 +32,12 @@ VERSION_0_SCHEMA = {
                     }
                 }
             }
+        },
+        "Internal": {
+            "required": False,
+            "elements": {
+                "LoadingConfigGroup": {"type": str, "required": False, "default": "track_analysis.commands"},
+            }
         }
     }
 }
@@ -61,8 +67,14 @@ class DevelopmentConfig:
     benchmarking: BenchmarkConfig = field(default_factory=BenchmarkConfig)
 
 @dataclass
+class InternalConfig:
+    """Internal configuration."""
+    loading_config_group: str = "track_analysis.commands"
+
+@dataclass
 class AppConfig:
     """Models the entire v0.0.0 configuration schema."""
     version: str
 
     development: DevelopmentConfig = field(default_factory=DevelopmentConfig)
+    internal: InternalConfig = field(default_factory=InternalConfig)

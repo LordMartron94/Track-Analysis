@@ -1,5 +1,8 @@
 from track_analysis.components.md_common_python.py_common.configuration import TomlConfigurationHandler
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger, HoornLoggerBuilder, LogType
+from track_analysis.components.track_analysis.benchmarking.provide_launch_benchmark_tool import \
+    LaunchBenchmarkToolProvider
+from track_analysis.components.track_analysis.command_discovery.command_registry import CommandRegistry
 from track_analysis.components.track_analysis.user_interface.app import App
 from track_analysis.components.track_analysis.configuration.key_mapping import create_schema_to_field_mapping
 from track_analysis.components.track_analysis.configuration.version_0 import VERSION_0_SCHEMA, AppConfig
@@ -48,5 +51,8 @@ if __name__ == "__main__":
         min_level=min_log_level
     )
 
-    app: App = App(main_logger, config)
+    command_registry: CommandRegistry = CommandRegistry(main_logger, config.internal.loading_config_group)
+    command_registry.register(LaunchBenchmarkToolProvider(main_logger))
+
+    app: App = App(main_logger, config, command_registry)
     app.run()

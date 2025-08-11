@@ -14,12 +14,12 @@ class ICommand:
     @property
     @abstractmethod
     def keys(self) -> List[str]:
-        """Retrieves the keys associated with this command."""
+        """Defines the keys associated with this command."""
 
     @property
     @abstractmethod
     def description(self) -> str:
-        """Retrieves the description associated with this command."""
+        """Defines the description associated with this command."""
 
     @abstractmethod
     def run(self) -> None:

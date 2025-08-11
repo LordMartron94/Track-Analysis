@@ -2,8 +2,9 @@ from typing import List, Callable
 
 from track_analysis.components.md_common_python.py_common.cli_framework import CommandLineInterface
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
+from track_analysis.components.track_analysis.command_discovery.command_registry import CommandRegistry
 from track_analysis.components.track_analysis.configuration.version_0 import AppConfig
-from track_analysis.components.track_analysis.user_interface.command_interface import ICommand
+from track_analysis.components.track_analysis.command_discovery.command_interface import ICommand
 from track_analysis.components.track_analysis.user_interface.factory.command_factory import CommandFactory
 
 
@@ -12,12 +13,14 @@ class CommandLineInitiator:
     def __init__(self,
                  logger: HoornLogger,
                  app_config: AppConfig,
-                 exit_function: Callable):
+                 exit_function: Callable,
+                 registry: CommandRegistry):
         self._logger = logger
         self._separator: str = self.__class__.__name__
         command_factory: CommandFactory = CommandFactory(
             logger,
-            app_config
+            app_config,
+            registry
         )
 
         self._commands: List[ICommand] = command_factory.get_commands()

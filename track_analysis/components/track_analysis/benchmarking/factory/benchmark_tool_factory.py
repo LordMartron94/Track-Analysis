@@ -21,4 +21,3 @@ class BenchmarkToolFactory:
             self._logger,
             context,
         )
-
