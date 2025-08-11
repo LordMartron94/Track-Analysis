@@ -22,7 +22,7 @@ class App:
         except Exception as e:
             tb = traceback.format_exc()
             self._logger.critical(f"Unhandled exception: {e}\n{tb}")
-            return self.run()
+            self._on_exit()
 
     def _on_exit(self) -> None:
         """Called when the application exits."""
