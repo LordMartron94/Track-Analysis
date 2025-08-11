@@ -50,9 +50,9 @@ if __name__ == "__main__":
         min_level=min_log_level
     )
 
-    command_registry: CommandRegistry = CommandRegistry(main_logger, config.internal.loading_config_group)
+    command_registry: CommandRegistry = CommandRegistry(main_logger)
     plugin_loader: PluginLoader = PluginLoader(main_logger, command_registry)
-    plugin_loader.load()
+    plugin_loader.load(group_name=config.internal.plugin_group_name)
 
     app: App = App(main_logger, config, command_registry)
     app.run()

@@ -36,7 +36,7 @@ VERSION_0_SCHEMA = {
         "Internal": {
             "required": False,
             "elements": {
-                "LoadingConfigGroup": {"type": str, "required": False, "default": "track_analysis.commands"},
+                "PluginGroupName": {"type": str, "required": False, "default": "track_analysis.commands"},
             }
         }
     }
@@ -69,7 +69,7 @@ class DevelopmentConfig:
 @dataclass
 class InternalConfig:
     """Internal configuration."""
-    loading_config_group: str = "track_analysis.commands"
+    plugin_group_name: str = "track_analysis.plugins"
 
 @dataclass
 class AppConfig:

@@ -1,0 +1,12 @@
+[project]
+name = "track-analysis-project"
+version = "0.0.0"
+description = "A project for track analysis and benchmarking."
+
+[project.entry-points."track_analysis.plugins"]
+launch_benchmark = "track_analysis.components.track_analysis.benchmarking.provide_launch_benchmark_tool:LaunchBenchmarkToolProvider"
+
+# --- Tool-specific configuration ---
+
+[tool.setuptools]
+packages = ["track_analysis"]
