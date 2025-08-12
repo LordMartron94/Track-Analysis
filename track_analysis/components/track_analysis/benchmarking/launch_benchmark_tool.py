@@ -1,8 +1,8 @@
 from typing import List
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
-from track_analysis.components.track_analysis.command_discovery.command_interface import ICommand
 from track_analysis.components.track_analysis.benchmarking.factory.benchmark_tool_factory import BenchmarkToolFactory
+from track_analysis.components.track_analysis.commands.command_interface import ICommand
 
 
 class LaunchBenchmarkToolCommand(ICommand):

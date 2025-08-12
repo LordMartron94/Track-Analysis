@@ -1,7 +1,7 @@
 import traceback
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
-from track_analysis.components.track_analysis.command_discovery.command_registry import CommandRegistry
+from track_analysis.components.track_analysis.commands.command_registry import CommandRegistry
 from track_analysis.components.track_analysis.configuration.version_0 import AppConfig
 from track_analysis.components.track_analysis.user_interface.command_line_initiator import CommandLineInitiator
 
@@ -11,8 +11,9 @@ class App:
     def __init__(self, logger: HoornLogger, configuration: AppConfig, command_registry: CommandRegistry):
         self._logger = logger
         self._configuration = configuration
-        command_initiator: CommandLineInitiator = CommandLineInitiator(logger, configuration, self._on_exit, command_registry)
-        self._command_interface = command_initiator.initialize()
+
+        initiator: CommandLineInitiator = CommandLineInitiator(logger, command_registry)
+        self._command_interface = initiator.initialize(self._on_exit)
 
     def run(self) -> None:
         """Runs the application."""
