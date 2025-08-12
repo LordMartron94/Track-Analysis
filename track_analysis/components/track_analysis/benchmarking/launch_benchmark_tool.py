@@ -22,6 +22,10 @@ class LaunchBenchmarkToolCommand(ICommand):
     def description(self) -> str:
         return "Launches the benchmark suite tool."
 
+    @property
+    def category(self) -> str:
+        return "PERFORMANCE"
+
     def run(self) -> None:
         self._benchmark_tool.start()
 

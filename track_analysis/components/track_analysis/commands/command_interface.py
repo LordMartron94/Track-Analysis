@@ -21,6 +21,11 @@ class ICommand:
     def description(self) -> str:
         """Defines the description associated with this command."""
 
+    @property
+    @abstractmethod
+    def category(self) -> str:
+        """Defines the category associated with this command."""
+
     @abstractmethod
     def run(self) -> None:
         """Executes the command."""

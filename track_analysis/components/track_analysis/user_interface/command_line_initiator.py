@@ -28,7 +28,8 @@ class CommandLineInitiator:
                 keys=command.keys,
                 description=command.description,
                 action=command.run,
-                arguments=None
+                arguments=None,
+                category=command.category,
             )
 
         return interface
