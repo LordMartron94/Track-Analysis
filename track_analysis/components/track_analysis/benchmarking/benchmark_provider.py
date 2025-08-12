@@ -1,0 +1,10 @@
+from typing import List, Callable, Tuple
+
+from typing_extensions import runtime_checkable, Protocol
+
+
+@runtime_checkable
+class BenchmarkProvider(Protocol):
+    """Protocol for the benchmark providers."""
+    def provide_benchmark_suites(self) -> List[Tuple[str, List[Callable]]]:
+        ...

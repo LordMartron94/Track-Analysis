@@ -2,7 +2,7 @@
   "name": "benchmarking",
   "version": "1.0.0",
   "api_version": "1.0.0",
-  "capabilities": ["command-provider"],
+  "capabilities": ["command-provider", "activator-provider"],
   "metadata": {
     "entry": {
       "type": "module_file",
