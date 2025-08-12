@@ -43,7 +43,7 @@ class BenchmarkConfig:
     number_benchmark_calls: int = 1000
     """The number of times to execute a given method per benchmark iteration."""
 
-    number_benchmark_iterations: int = 10
+    number_benchmark_iterations: int = 60
     """The amount of times to run a single benchmark."""
 
 @dataclass
