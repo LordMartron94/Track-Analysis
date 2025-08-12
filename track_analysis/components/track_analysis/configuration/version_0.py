@@ -32,12 +32,6 @@ VERSION_0_SCHEMA = {
                     }
                 }
             }
-        },
-        "Internal": {
-            "required": False,
-            "elements": {
-                "PluginGroupName": {"type": str, "required": False, "default": "track_analysis.commands"},
-            }
         }
     }
 }
@@ -67,14 +61,8 @@ class DevelopmentConfig:
     benchmarking: BenchmarkConfig = field(default_factory=BenchmarkConfig)
 
 @dataclass
-class InternalConfig:
-    """Internal configuration."""
-    plugin_group_name: str = "track_analysis.plugins"
-
-@dataclass
 class AppConfig:
     """Models the entire v0.0.0 configuration schema."""
     version: str
 
     development: DevelopmentConfig = field(default_factory=DevelopmentConfig)
-    internal: InternalConfig = field(default_factory=InternalConfig)
