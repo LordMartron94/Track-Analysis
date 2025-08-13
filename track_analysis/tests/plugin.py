@@ -6,6 +6,7 @@ from track_analysis.components.md_common_python.py_common.logging import HoornLo
 from track_analysis.components.track_analysis.configuration.version_0 import AppConfig
 from track_analysis.tests.benchmarks.audio_reading_suite import AudioReadingBenchmarkSuite
 from track_analysis.tests.benchmarks.benchmark_suite_interface import IBenchmarkSuite
+from track_analysis.tests.benchmarks.median_filtering_suite import MedianFilteringSuite
 from track_analysis.tests.benchmarks.stft_suite import STFTSuite
 
 
@@ -23,8 +24,9 @@ class Plugin:
         self._app_config: AppConfig = app_config
 
         self._benchmark_suites: List[IBenchmarkSuite] = [
-            AudioReadingBenchmarkSuite(logger),
-            STFTSuite(logger),
+            # AudioReadingBenchmarkSuite(logger),
+            # STFTSuite(logger),
+            MedianFilteringSuite(logger),
         ]
 
     def provide_benchmark_suites(self) -> List[Tuple[str, List[Callable], Tuple[int, int]]]:

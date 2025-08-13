@@ -1,67 +1,43 @@
-import math
-
 import numpy as np
-import matplotlib.pyplot as plt
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
 from track_analysis.components.track_analysis.wave_core.wave_core import WaveCore
 from track_analysis.components.track_analysis.wave_scope.model.plot_data import PlotData
+from track_analysis.components.track_analysis.wave_scope.plot_navigator import PlotNavigator
 
 
 class WaveScope:
     """High-Level API for visualizing audio."""
     def __init__(self, logger: HoornLogger):
         self._logger = logger
-        self._separator: str = self.__class__.__name__
-
         self._wave_core: WaveCore = WaveCore(logger)
+        self._plot_pages = []
+        self._logger.trace("Successfully initialized.", separator=self.__class__.__name__)
 
-        self._logger.trace("Successfully initialized.", separator=self._separator)
-
-    def plot_composer(self,
-                      plots: list[PlotData],
-                      main_title: str = "Data Comparison") -> None:
+    def add_plot_page(self, plots: list[PlotData], page_title: str):
         """
-        Arranges and plots any number of PlotData objects in a single figure.
-
-        This function is generic and relies on the provided PlotData objects
-        for all plot-specific information, including data, titles, and labels.
+        Adds a 'page' of plots to be displayed by the navigator.
 
         Args:
-            plots: List of PlotData objects
-            main_title: The title for the window.
+            plots: A list of PlotData objects to display on this page.
+            page_title: The title for this specific page of plots.
         """
-        n_plots = len(plots)
-        if n_plots == 0:
-            print("No plots to display.")
+        self._plot_pages.append({'plots': plots, 'title': page_title})
+
+    def show_plots(self, main_title: str = "Interactive Plot Comparison"):
+        """
+        Launches the interactive plot window with all added pages.
+
+        Use the left and right arrow keys to navigate between pages.
+        """
+        if not self._plot_pages:
+            self._logger.debug("No plot pages to show.")
             return
 
-        n_cols = int(math.ceil(math.sqrt(n_plots)))
-        n_rows = int(math.ceil(n_plots / n_cols))
+        navigator = PlotNavigator(self._plot_pages, main_title)
+        navigator.show()
 
-        fig, axes = plt.subplots(n_rows, n_cols, figsize=(6 * n_cols, 5 * n_rows))
-        fig.suptitle(main_title, fontsize=16)
-
-        axes = np.atleast_1d(axes).flatten()
-
-        for i, plot in enumerate(plots):
-            ax = axes[i]
-
-            img = ax.imshow(plot.data, aspect='auto', origin='lower', cmap=plot.cmap)
-            ax.set_title(plot.title)
-            ax.set_xlabel(plot.xlabel)
-            ax.set_ylabel(plot.ylabel)
-
-            # Add the colorbar
-            cbar = fig.colorbar(img, ax=ax)
-            cbar.set_label(plot.colorbar_label)
-
-        # Hide any unused subplots
-        for i in range(n_plots, len(axes)):
-            axes[i].axis('off')
-
-        plt.tight_layout(rect=(0.0, 0.0, 1.0, 0.96))
-        plt.show()
+        self._plot_pages = []
 
     def prepare_stft_for_plotting(self,
                                   raw_stft_matrix: np.ndarray,
@@ -79,7 +55,7 @@ class WaveScope:
             A PlotData object containing the dB-scaled spectrogram
             and all necessary metadata for visualization.
         """
-        magnitude = self._wave_core.compute_magnitudes(raw_stft_matrix)
+        magnitude = self._wave_core.compute_magnitude_spectrogram(raw_stft_matrix)
         db_spectrogram = self._wave_core.magnitudes_to_decibels(magnitude)
 
         return PlotData(
@@ -89,4 +65,32 @@ class WaveScope:
             ylabel="Frequency (Bins)",
             colorbar_label="Magnitude (dB)",
             cmap=cmap,
+        )
+
+    def prepare_filtered_spectrogram_for_plotting(
+            self,
+            power_spectrogram: np.ndarray,
+            title: str = "Filtered Spectrogram",
+            cmap: str = "magma"
+    ) -> PlotData:
+        """
+        Takes a power spectrogram (e.g., from median filtering) and prepares it for plotting.
+
+        Args:
+            power_spectrogram (np.ndarray): The 2D array of power values.
+            title (str, optional): The title of the plot.
+            cmap (str, optional): The colormap to use for the plot.
+
+        Returns:
+            A PlotData object ready for the composer.
+        """
+        db_spectrogram = self._wave_core.power_to_decibels(power_spectrogram)
+
+        return PlotData(
+            data=db_spectrogram,
+            title=title,
+            xlabel="Time (Frames)",
+            ylabel="Frequency (Bins)",
+            colorbar_label="Power (dB)",
+            cmap=cmap
         )

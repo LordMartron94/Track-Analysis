@@ -1,6 +1,5 @@
 import math
 import subprocess
-from pathlib import Path
 from typing import List, Callable, Tuple
 
 import audioread
@@ -16,13 +15,14 @@ from scipy.signal import resample_poly
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger, HoornLoggerBuilder, LogType
 from track_analysis.tests.benchmarks.benchmark_suite_interface import IBenchmarkSuite
+from track_analysis.tests.constants import TEST_PATH
 
 
 class AudioReadingBenchmarkSuite(IBenchmarkSuite):
     def __init__(self, logger: HoornLogger):
         super().__init__(logger)
-        self._test_path: Path = Path(r"W:\media\music\[02] organized\[01] hq\Classical\Ludovico Einaudi\Elegy For The Arctic\01 Elegy for the Arctic.flac")
         self._target_hz = 22050
+        self._test_path = TEST_PATH
 
     @property
     def benchmark_settings(self) -> Tuple[int, int]:

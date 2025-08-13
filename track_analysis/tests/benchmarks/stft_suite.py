@@ -12,12 +12,13 @@ from track_analysis.components.md_common_python.py_common.logging import HoornLo
 from track_analysis.components.track_analysis.wave_core.wave_core import WaveCore
 from track_analysis.components.track_analysis.wave_scope.wave_scope import WaveScope
 from track_analysis.tests.benchmarks.benchmark_suite_interface import IBenchmarkSuite
+from track_analysis.tests.constants import TEST_PATH
 
 
 class STFTSuite(IBenchmarkSuite):
     def __init__(self, logger: HoornLogger):
         super().__init__(logger)
-        test_path: Path = Path(r"W:\media\music\[02] organized\[01] hq\Classical\Ludovico Einaudi\Elegy For The Arctic\01 Elegy for the Arctic.flac")
+        test_path = TEST_PATH
         self._raw_audio, self._sample_rate = WaveCore(logger).read_file(test_path)
 
         self._frame_size = 2048
@@ -128,15 +129,15 @@ if __name__ == "__main__":
     torchaudio_stft = suite._stft_torchaudio_cpu()
 
     # --- Prepare all four matrices for plotting ---
-    manual_prepared = visualizer.prepare_stft_for_plotting(manual_stft, title="Manual")
-    librosa_prepared = visualizer.prepare_stft_for_plotting(librosa_stft, title="Librosa")
-    scipy_prepared = visualizer.prepare_stft_for_plotting(scipy_stft, title="SciPy")
-    torchaudio_prepared = visualizer.prepare_stft_for_plotting(torchaudio_stft, title="torchaudio")
-
-    # --- Use the composer to display all results in a 2x2 grid ---
-    visualizer.plot_composer([
-        manual_prepared,
-        librosa_prepared,
-        scipy_prepared,
-        torchaudio_prepared
-    ], main_title="STFT Implementation Comparison")
+    # manual_prepared = visualizer.prepare_stft_for_plotting(manual_stft, title="Manual")
+    # librosa_prepared = visualizer.prepare_stft_for_plotting(librosa_stft, title="Librosa")
+    # scipy_prepared = visualizer.prepare_stft_for_plotting(scipy_stft, title="SciPy")
+    # torchaudio_prepared = visualizer.prepare_stft_for_plotting(torchaudio_stft, title="torchaudio")
+    #
+    # # --- Use the composer to display all results in a 2x2 grid ---
+    # visualizer.plot_composer([
+    #     manual_prepared,
+    #     librosa_prepared,
+    #     scipy_prepared,
+    #     torchaudio_prepared
+    # ], main_title="STFT Implementation Comparison")
