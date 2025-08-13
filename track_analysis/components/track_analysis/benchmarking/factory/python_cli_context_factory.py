@@ -15,7 +15,5 @@ class PythonCliContextFactory:
         return PythonCliContext(
             benchmark_root_dir=Path(self._benchmark_config.benchmark_dir),
             suites=suites,
-            bench_number=self._benchmark_config.number_benchmark_calls,
-            bench_repeat=self._benchmark_config.number_benchmark_iterations,
             exit_command=exit_fn
         )

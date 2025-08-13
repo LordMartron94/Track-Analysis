@@ -1,7 +1,7 @@
 import math
 import subprocess
 from pathlib import Path
-from typing import List, Callable
+from typing import List, Callable, Tuple
 
 import audioread
 import av
@@ -23,6 +23,10 @@ class AudioReadingBenchmarkSuite(IBenchmarkSuite):
         super().__init__(logger)
         self._test_path: Path = Path(r"W:\media\music\[02] organized\[01] hq\Classical\Ludovico Einaudi\Elegy For The Arctic\01 Elegy for the Arctic.flac")
         self._target_hz = 22050
+
+    @property
+    def benchmark_settings(self) -> Tuple[int, int]:
+        return 60, 1
 
     @property
     def benchmark_suite_name(self) -> str:

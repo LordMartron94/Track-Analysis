@@ -26,9 +26,7 @@ VERSION_0_SCHEMA = {
                 "Benchmarking": {
                     "required": False,
                     "elements": {
-                        "BenchmarkDir": {"type": str, "required": True},
-                        "NumberBenchmarkCalls": {"type": int, "required": False, "default": 1000},
-                        "NumberBenchmarkIterations": {"type": int, "required": False, "default": 10}
+                        "BenchmarkDir": {"type": str, "required": True}
                     }
                 }
             }
@@ -39,12 +37,6 @@ VERSION_0_SCHEMA = {
 @dataclass
 class BenchmarkConfig:
     benchmark_dir: str = str(DEFAULT_BENCHMARK_DIR)
-
-    number_benchmark_calls: int = 1
-    """The number of times to execute a given method per benchmark iteration."""
-
-    number_benchmark_iterations: int = 60
-    """The amount of times to run a single benchmark."""
 
 @dataclass
 class LoggingConfig:

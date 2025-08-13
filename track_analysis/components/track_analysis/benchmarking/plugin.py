@@ -39,7 +39,8 @@ class BenchmarkProviderActivator:
             for benchmark_suite in export.provide_benchmark_suites():
                 self._benchmark_registry.add(BenchmarkSuite(
                     name=benchmark_suite[0],
-                    functions=benchmark_suite[1]
+                    functions=benchmark_suite[1],
+                    settings=benchmark_suite[2]
                 ))
             self._logger.info("Registered benchmarks from benchmark-provider.", separator=self._separator)
         except Exception as e:

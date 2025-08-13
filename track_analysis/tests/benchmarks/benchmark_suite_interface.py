@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from typing import Callable, List
+from typing import Callable, List, Tuple
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
 from track_analysis.components.md_common_python.py_common.utils.interface_decorator import interface
@@ -9,6 +9,11 @@ from track_analysis.components.md_common_python.py_common.utils.interface_decora
 class IBenchmarkSuite:
     def __init__(self, logger: HoornLogger):
         self._logger: HoornLogger = logger
+
+    @property
+    @abstractmethod
+    def benchmark_settings(self) -> Tuple[int, int]:
+        """Retrieves the settings for the benchmark configuration. (repetitions, call)"""
 
     @property
     @abstractmethod
