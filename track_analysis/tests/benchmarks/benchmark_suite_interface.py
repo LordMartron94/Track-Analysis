@@ -1,0 +1,20 @@
+from abc import abstractmethod
+from typing import Callable, List
+
+from track_analysis.components.md_common_python.py_common.logging import HoornLogger
+from track_analysis.components.md_common_python.py_common.utils.interface_decorator import interface
+
+
+@interface()
+class IBenchmarkSuite:
+    def __init__(self, logger: HoornLogger):
+        self._logger: HoornLogger = logger
+
+    @property
+    @abstractmethod
+    def benchmark_suite_name(self) -> str:
+        """The suite category name."""
+
+    @abstractmethod
+    def get_methods(self) -> List[Callable]:
+        """Retrieves the methods to be benchmarked."""

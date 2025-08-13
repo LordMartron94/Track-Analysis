@@ -25,3 +25,5 @@ joblib
 psutil
 h5py
 scipy
+av
+miniaudio

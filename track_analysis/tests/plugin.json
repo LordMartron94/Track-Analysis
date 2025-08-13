@@ -6,7 +6,7 @@
   "metadata": {
     "entry": {
       "type": "module_file",
-      "path": "./benchmarks.py",
+      "path": "./plugin.py",
       "attr": "register"
     }
   }

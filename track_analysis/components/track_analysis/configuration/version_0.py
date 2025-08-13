@@ -40,7 +40,7 @@ VERSION_0_SCHEMA = {
 class BenchmarkConfig:
     benchmark_dir: str = str(DEFAULT_BENCHMARK_DIR)
 
-    number_benchmark_calls: int = 1000
+    number_benchmark_calls: int = 1
     """The number of times to execute a given method per benchmark iteration."""
 
     number_benchmark_iterations: int = 60
