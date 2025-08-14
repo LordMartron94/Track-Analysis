@@ -30,7 +30,7 @@ class BenchmarkProviderActivator:
     def key(self) -> str:
         return "benchmark-provider"
 
-    def activate(self, export: Any) -> None:
+    def activate(self, export: BenchmarkProvider) -> None:
         if not isinstance(export, BenchmarkProvider):
             self._logger.warning("Export does not satisfy BenchmarkProvider; skipping.", separator=self._separator)
             return
@@ -40,7 +40,8 @@ class BenchmarkProviderActivator:
                 self._benchmark_registry.add(BenchmarkSuite(
                     name=benchmark_suite[0],
                     functions=benchmark_suite[1],
-                    settings=benchmark_suite[2]
+                    settings=benchmark_suite[2],
+                    prepare_func=export.prepare_benchmark_suite
                 ))
             self._logger.info("Registered benchmarks from benchmark-provider.", separator=self._separator)
         except Exception as e:

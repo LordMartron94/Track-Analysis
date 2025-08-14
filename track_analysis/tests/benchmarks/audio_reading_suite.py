@@ -24,6 +24,9 @@ class AudioReadingBenchmarkSuite(IBenchmarkSuite):
         self._target_hz = 22050
         self._test_path = TEST_PATH
 
+    def prepare(self) -> None:
+        pass # Nothing to prepare.
+
     @property
     def benchmark_settings(self) -> Tuple[int, int]:
         return 60, 1

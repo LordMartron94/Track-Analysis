@@ -8,7 +8,6 @@ from scipy.ndimage import median_filter
 from skimage.filters import median
 from skimage.morphology import footprint_rectangle
 
-from track_analysis.components.md_common_python.py_common.logging import HoornLogger
 from track_analysis.components.track_analysis.wave_core.wave_core import WaveCore
 from track_analysis.components.track_analysis.wave_scope.wave_scope import WaveScope
 from track_analysis.tests.benchmarks.benchmark_suite_interface import IBenchmarkSuite
@@ -47,10 +46,8 @@ def manual_horizontal_median_filter(spectrogram, filter_size) -> np.ndarray:
 
 
 class MedianFilteringSuite(IBenchmarkSuite):
-    def __init__(self, logger: HoornLogger):
-        super().__init__(logger)
-
-        wave_core: WaveCore = WaveCore(logger)
+    def prepare(self) -> None:
+        wave_core: WaveCore = WaveCore(self._logger)
         self._wave_core = wave_core
 
         audio_path = TEST_PATH

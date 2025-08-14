@@ -10,6 +10,10 @@ class IBenchmarkSuite:
     def __init__(self, logger: HoornLogger):
         self._logger: HoornLogger = logger
 
+    @abstractmethod
+    def prepare(self) -> None:
+        """Performs the preparation steps for the benchmarking suite."""
+
     @property
     @abstractmethod
     def benchmark_settings(self) -> Tuple[int, int]:

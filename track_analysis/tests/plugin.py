@@ -24,10 +24,15 @@ class Plugin:
         self._app_config: AppConfig = app_config
 
         self._benchmark_suites: List[IBenchmarkSuite] = [
-            # AudioReadingBenchmarkSuite(logger),
-            # STFTSuite(logger),
+            AudioReadingBenchmarkSuite(logger),
+            STFTSuite(logger),
             MedianFilteringSuite(logger),
         ]
+
+    def prepare_benchmark_suite(self, category: str) -> None:
+        for suite in self._benchmark_suites:
+            if suite.benchmark_suite_name == category:
+                suite.prepare()
 
     def provide_benchmark_suites(self) -> List[Tuple[str, List[Callable], Tuple[int, int]]]:
         suites: List[Tuple[str, List[Callable], Tuple[int, int]]] = []
