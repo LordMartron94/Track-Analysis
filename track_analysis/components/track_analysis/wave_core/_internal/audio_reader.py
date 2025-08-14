@@ -20,7 +20,7 @@ class AudioReader:
             np.float32: miniaudio.SampleFormat.FLOAT32,
         }
 
-    def read_file(self,
+    def file_read(self,
                   audio_path: Path,
                   output_sample_rate: int | None,
                   convert_to_mono: bool,

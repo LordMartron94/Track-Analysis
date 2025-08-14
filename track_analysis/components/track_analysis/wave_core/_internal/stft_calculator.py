@@ -11,7 +11,7 @@ class STFTCalculator:
         self._logger = logger
         self._separator: str = self.__class__.__name__
 
-    def compute_stft_matrix(
+    def stft_compute(
             self,
             raw_audio: np.ndarray,
             sample_rate: int,

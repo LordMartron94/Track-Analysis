@@ -17,7 +17,7 @@ from track_analysis.tests.constants import TEST_PATH
 class STFTSuite(IBenchmarkSuite):
     def prepare(self) -> None:
         test_path = TEST_PATH
-        self._raw_audio, self._sample_rate = WaveCore(self._logger).read_file(test_path)
+        self._raw_audio, self._sample_rate = WaveCore(self._logger).file_read(test_path)
 
         self._frame_size = 2048
         self._hop_size = 512

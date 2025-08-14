@@ -51,16 +51,16 @@ class MedianFilteringSuite(IBenchmarkSuite):
         self._wave_core = wave_core
 
         audio_path = TEST_PATH
-        raw_audio, sample_rate = wave_core.read_file(audio_path)
+        raw_audio, sample_rate = wave_core.file_read(audio_path)
 
         self._audio_sr = sample_rate
 
-        stft_matrix, used_frame_size, used_hop_size = wave_core.compute_stft_matrix(raw_audio, sample_rate)
+        stft_matrix, used_frame_size, used_hop_size = wave_core.stft_compute(raw_audio, sample_rate)
 
         self._used_hop_size = used_hop_size
 
-        magnitude_spectrogram = wave_core.compute_magnitude_spectrogram(stft_matrix)
-        self._power_spectrogram = wave_core.compute_power_spectrogram(magnitude_spectrogram)
+        magnitude_spectrogram = wave_core.spectrogram_magnitude_compute(stft_matrix)
+        self._power_spectrogram = wave_core.spectrogram_power_convert(magnitude_spectrogram)
 
         if np.nan in self._power_spectrogram:
             raise ValueError("Power Spectrogram contains NaNs")
@@ -129,7 +129,7 @@ class MedianFilteringSuite(IBenchmarkSuite):
         return harmonic_filter, percussive_filter
 
     def _manual_median_filter_optimized(self) -> Tuple[np.ndarray, np.ndarray]:
-        return self._wave_core.compute_median_filters(
+        return self._wave_core.median_filter_compute(
             self._power_spectrogram,
             self._audio_sr,
             self._used_hop_size,
@@ -146,30 +146,30 @@ if __name__ == "__main__":
     harmonic_filter_optimized, percussive_filter_optimized = suite._manual_median_filter_optimized()
 
     # --- Prepare all PlotData objects (no changes here) ---
-    original_plot = visualizer.prepare_filtered_spectrogram_for_plotting(
+    original_plot = visualizer.filtered_spectrogram_plot_prepare(
         suite._power_spectrogram,
         title="Original Power Spectrogram"
     )
     # Prepare plots for scipy.ndimage
-    harmonic_plot = visualizer.prepare_filtered_spectrogram_for_plotting(harmonic_filter, title="Harmonic (regular)")
-    percussive_plot = visualizer.prepare_filtered_spectrogram_for_plotting(percussive_filter, title="Percussive (regular)")
+    harmonic_plot = visualizer.filtered_spectrogram_plot_prepare(harmonic_filter, title="Harmonic (regular)")
+    percussive_plot = visualizer.filtered_spectrogram_plot_prepare(percussive_filter, title="Percussive (regular)")
 
-    harmonic_plot_v2 = visualizer.prepare_filtered_spectrogram_for_plotting(harmonic_filter, title="Harmonic (optimized)")
-    percussive_plot_v2 = visualizer.prepare_filtered_spectrogram_for_plotting(percussive_filter, title="Percussive (optimized)")
+    harmonic_plot_v2 = visualizer.filtered_spectrogram_plot_prepare(harmonic_filter, title="Harmonic (optimized)")
+    percussive_plot_v2 = visualizer.filtered_spectrogram_plot_prepare(percussive_filter, title="Percussive (optimized)")
 
     # --- Group plots by method and add them as navigable pages ---
 
     # Page 1: SciPy (ndimage) Comparison
-    visualizer.add_plot_page(
+    visualizer.plot_page_add(
         plots=[original_plot, harmonic_plot, percussive_plot],
         page_title="Page 1/2: regular"
     )
 
     # Page 2: SciPy (signal) Comparison
-    visualizer.add_plot_page(
+    visualizer.plot_page_add(
         plots=[original_plot, harmonic_plot_v2, percussive_plot_v2],
         page_title="Page 2/2: optimized"
     )
 
     # --- Launch the interactive navigator ---
-    visualizer.show_plots(main_title="Median Filter Implementation Comparison")
+    visualizer.plot_pages_show(main_title="Median Filter Implementation Comparison")

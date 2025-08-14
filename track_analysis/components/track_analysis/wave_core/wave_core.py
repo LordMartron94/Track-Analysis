@@ -4,9 +4,9 @@ from typing import Tuple, Callable
 import numpy as np
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
-from track_analysis.components.track_analysis.wave_core.audio_reader import AudioReader
-from track_analysis.components.track_analysis.wave_core.median_filter_calculator import MedianFilterCalculator
-from track_analysis.components.track_analysis.wave_core.stft_calculator import STFTCalculator
+from track_analysis.components.track_analysis.wave_core._internal.audio_reader import AudioReader
+from track_analysis.components.track_analysis.wave_core._internal.median_filter_calculator import MedianFilterCalculator
+from track_analysis.components.track_analysis.wave_core._internal.stft_calculator import STFTCalculator
 
 
 class WaveCore:
@@ -24,7 +24,7 @@ class WaveCore:
         self._stft_calculator = STFTCalculator(logger)
         self._median_filter_calculator = MedianFilterCalculator(logger)
 
-    def read_file(self,
+    def file_read(self,
                   audio_path: Path,
                   output_sample_rate: int | None = 22050,
                   convert_to_mono: bool = True,
@@ -42,9 +42,9 @@ class WaveCore:
             A tuple consisting of the samples in the specified format and the sample rate of the output.
             The sample array is in the shape (samples, channels) for multichannel audio. For mono it is (samples,).
         """
-        return self._reader.read_file(audio_path, output_sample_rate, convert_to_mono, output_dtype)
+        return self._reader.file_read(audio_path, output_sample_rate, convert_to_mono, output_dtype)
 
-    def compute_stft_matrix(
+    def stft_compute(
             self,
             raw_audio: np.ndarray,
             sample_rate: int,
@@ -67,7 +67,7 @@ class WaveCore:
             Item 2: The frame size (samples) used in the STFT.
             Item 3: The hop size (samples) used in the STFT.
         """
-        return self._stft_calculator.compute_stft_matrix(
+        return self._stft_calculator.stft_compute(
             raw_audio,
             sample_rate,
             overlap_factor,
@@ -75,7 +75,7 @@ class WaveCore:
             window_func,
         )
 
-    def compute_median_filters(
+    def median_filter_compute(
             self,
             power_spectrogram: np.ndarray,
             audio_sample_rate: int,
@@ -94,7 +94,7 @@ class WaveCore:
         Returns:
             The harmonic and percussive median filters respectively (harmonic, percussive).
         """
-        return self._median_filter_calculator.compute_median_filters(
+        return self._median_filter_calculator.median_filter_compute(
             power_spectrogram,
             audio_sample_rate,
             power_spectrogram_hop_size_frames,
@@ -102,7 +102,7 @@ class WaveCore:
         )
 
     @staticmethod
-    def compute_magnitude_spectrogram(stft_matrix: np.ndarray) -> np.ndarray:
+    def spectrogram_magnitude_compute(stft_matrix: np.ndarray) -> np.ndarray:
         """
         Computes the magnitudes of the stft matrix by a simple absolute value function.
 
@@ -115,9 +115,9 @@ class WaveCore:
         return np.abs(stft_matrix)
 
     @staticmethod
-    def compute_power_spectrogram(magnitudes_stft: np.ndarray) -> np.ndarray:
+    def spectrogram_power_convert(magnitudes_stft: np.ndarray) -> np.ndarray:
         """
-        Computes the squared magnitudes of the stft matrix.
+        Converts the magnitude spectrogram to a power spectrogram.
 
         Args:
             magnitudes_stft: The stft matrix to compute the squared magnitudes from.
@@ -129,7 +129,7 @@ class WaveCore:
         return np.square(magnitudes_stft)
 
     @staticmethod
-    def magnitudes_to_decibels(magnitude_stft: np.ndarray, ref: float | Callable = np.max) -> np.ndarray:
+    def magnitudes_to_db_convert(magnitude_stft: np.ndarray, ref: float | Callable = np.max) -> np.ndarray:
         """
         Transforms the raw magnitude stft to decibels using a standard logarithmic function.
 
@@ -151,7 +151,7 @@ class WaveCore:
         return 20.0 * log_spec
 
     @staticmethod
-    def power_to_decibels(power_stft: np.ndarray, ref: float | Callable = np.max) -> np.ndarray:
+    def power_to_db_convert(power_stft: np.ndarray, ref: float | Callable = np.max) -> np.ndarray:
         """
         Transforms the power stft to decibels using a standard logarithmic function.
 

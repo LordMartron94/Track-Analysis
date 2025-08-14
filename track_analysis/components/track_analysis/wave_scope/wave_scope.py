@@ -14,7 +14,7 @@ class WaveScope:
         self._plot_pages = []
         self._logger.trace("Successfully initialized.", separator=self.__class__.__name__)
 
-    def add_plot_page(self, plots: list[PlotData], page_title: str):
+    def plot_page_add(self, plots: list[PlotData], page_title: str):
         """
         Adds a 'page' of plots to be displayed by the navigator.
 
@@ -24,7 +24,7 @@ class WaveScope:
         """
         self._plot_pages.append({'plots': plots, 'title': page_title})
 
-    def show_plots(self, main_title: str = "Interactive Plot Comparison"):
+    def plot_pages_show(self, main_title: str = "Interactive Plot Comparison"):
         """
         Launches the interactive plot window with all added pages.
 
@@ -39,10 +39,10 @@ class WaveScope:
 
         self._plot_pages = []
 
-    def prepare_stft_for_plotting(self,
-                                  raw_stft_matrix: np.ndarray,
-                                  title: str = "STFT Magnitude Spectrogram",
-                                  cmap: str = "magma") -> PlotData:
+    def stft_plot_prepare(self,
+                          raw_stft_matrix: np.ndarray,
+                          title: str = "STFT Magnitude Spectrogram",
+                          cmap: str = "magma") -> PlotData:
         """
         Takes a raw STFT matrix and prepares it for plotting.
 
@@ -55,8 +55,8 @@ class WaveScope:
             A PlotData object containing the dB-scaled spectrogram
             and all necessary metadata for visualization.
         """
-        magnitude = self._wave_core.compute_magnitude_spectrogram(raw_stft_matrix)
-        db_spectrogram = self._wave_core.magnitudes_to_decibels(magnitude)
+        magnitude = self._wave_core.spectrogram_magnitude_compute(raw_stft_matrix)
+        db_spectrogram = self._wave_core.magnitudes_to_db_convert(magnitude)
 
         return PlotData(
             data=db_spectrogram,
@@ -67,7 +67,7 @@ class WaveScope:
             cmap=cmap,
         )
 
-    def prepare_filtered_spectrogram_for_plotting(
+    def filtered_spectrogram_plot_prepare(
             self,
             power_spectrogram: np.ndarray,
             title: str = "Filtered Spectrogram",
@@ -84,7 +84,7 @@ class WaveScope:
         Returns:
             A PlotData object ready for the composer.
         """
-        db_spectrogram = self._wave_core.power_to_decibels(power_spectrogram)
+        db_spectrogram = self._wave_core.power_to_db_convert(power_spectrogram)
 
         return PlotData(
             data=db_spectrogram,

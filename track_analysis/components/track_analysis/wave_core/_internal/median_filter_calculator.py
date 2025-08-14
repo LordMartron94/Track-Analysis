@@ -83,7 +83,7 @@ class MedianFilterCalculator:
         self._logger = logger
         self._separator: str = self.__class__.__name__
 
-    def compute_median_filters(
+    def median_filter_compute(
             self,
             power_spectrogram: np.ndarray,
             audio_sample_rate: int,
