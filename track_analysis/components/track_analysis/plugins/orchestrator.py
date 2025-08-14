@@ -42,6 +42,7 @@ class PluginOrchestrator:
         self._registration: RegistrationContext = RegistrationContext(logger, app_config, command_registry)
 
     def load(self) -> None:
+        self._logger.debug(f"Loading Plugins...", separator=self._separator)
         report: DiscoveryReport = self._discoverer.discover_plugins_json(PACKAGE_DIRECTORY, "plugin.json")
         test_report: DiscoveryReport = self._discoverer.discover_plugins_json(TEST_DIRECTORY, "plugin.json")
 
@@ -63,6 +64,7 @@ class PluginOrchestrator:
             self._queue_non_activator_exports(loaded, pending)
 
         self._activate_pending(pending)
+        self._logger.debug(f"Done Plugins.", separator=self._separator)
 
     # ------------------------ helpers ------------------------
 
