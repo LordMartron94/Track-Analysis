@@ -50,7 +50,7 @@ class WaveCore:
         """
         return self._reader.file_read(audio_path, output_sample_rate, convert_to_mono, output_dtype)
 
-    #endregion
+    #endregion BASIC
 
     #region STFT
 
@@ -85,7 +85,7 @@ class WaveCore:
             window_func,
         )
 
-    #endregion
+    #endregion STFT
 
     #region MEDIAN
 
@@ -251,7 +251,7 @@ class WaveCore:
             num_bins=num_bins
         )
 
-    #endregion
+    #endregion MEDIAN
 
     #region SPECTROGRAM
 
@@ -284,7 +284,7 @@ class WaveCore:
         return np.abs(stft_matrix)
 
     @staticmethod
-    def spectrogram_power_convert(magnitudes_stft: np.ndarray, exponent: float = 2.0) -> np.ndarray:
+    def spectrogram_magnitude_to_power_convert(magnitudes_stft: np.ndarray, exponent: float = 2.0) -> np.ndarray:
         """
         Converts the magnitude spectrogram to a power spectrogram.
 
@@ -298,9 +298,9 @@ class WaveCore:
 
         return magnitudes_stft ** exponent
 
-    #endregion
+    #endregion SPECTROGRAM
 
-    #region HPSS
+    #region SEPARATION
 
     def hpss_decompose(
             self,
@@ -361,7 +361,7 @@ class WaveCore:
             percussive_margin=percussive_margin
         )
 
-    #endregion
+    #endregion SEPARATION
 
     #region CONVERSION
 
@@ -423,4 +423,4 @@ class WaveCore:
 
         return np.power(10.0, db_stft / 10)
 
-    #endregion
+    #endregion CONVERSION

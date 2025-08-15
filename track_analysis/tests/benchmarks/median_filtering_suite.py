@@ -25,7 +25,7 @@ class MedianFilteringSuite(IBenchmarkSuite):
 
         # Power (non-negative), then dB for WaveCore/refs
         magnitude_spectrogram = wave_core.spectrogram_magnitude_compute(stft_matrix)
-        self._power_spectrogram = wave_core.spectrogram_power_convert(magnitude_spectrogram)
+        self._power_spectrogram = wave_core.spectrogram_magnitude_to_power_convert(magnitude_spectrogram)
         if np.isnan(self._power_spectrogram).any():
             raise ValueError("Power Spectrogram contains NaNs")
 
