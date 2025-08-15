@@ -7,6 +7,7 @@ from track_analysis.components.track_analysis.configuration.version_0 import App
 from track_analysis.tests.benchmarks.audio_reading_suite import AudioReadingBenchmarkSuite
 from track_analysis.tests.benchmarks.benchmark_suite_interface import IBenchmarkSuite
 from track_analysis.tests.benchmarks.median_filtering_suite import MedianFilteringSuite
+from track_analysis.tests.benchmarks.power_spectrogram_binary_masking_suite import PowerSpectrogramBinaryMaskingSuite
 from track_analysis.tests.benchmarks.stft_suite import STFTSuite
 
 
@@ -27,6 +28,7 @@ class Plugin:
             AudioReadingBenchmarkSuite(logger),
             STFTSuite(logger),
             MedianFilteringSuite(logger),
+            PowerSpectrogramBinaryMaskingSuite(logger),
         ]
 
     def prepare_benchmark_suite(self, category: str) -> None:

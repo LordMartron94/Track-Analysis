@@ -1,105 +1,155 @@
-from math import ceil
-from typing import Tuple
+from typing import Tuple, Callable
 
-import numba
 import numpy as np
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
-
-
-# noinspection t
-@numba.jit(nopython=True, inline='always')
-def sliding_median_1d(arr, filter_size):
-    n = len(arr)
-    output = np.zeros_like(arr)
-    if n == 0:
-        return output
-    # Explicitly cast filter_size to int64 to ensure valid shape for np.zeros
-    filter_size = numba.int64(min(filter_size, n))
-    half_size = filter_size // 2
-    pad_value = arr[0] if n > 0 else 0.0
-
-    if n < filter_size:
-        window = arr.copy()
-        window.sort()
-        median = (window[len(window) // 2 - 1] + window[len(window) // 2]) / 2 if len(window) % 2 == 0 else window[len(window) // 2]
-        output[:] = median
-        return output
-
-    window = np.zeros(filter_size, dtype=arr.dtype)
-    window[:filter_size] = arr[:filter_size]
-    window.sort()
-    output[half_size] = (window[filter_size // 2 - 1] + window[filter_size // 2]) / 2 if filter_size % 2 == 0 else window[filter_size // 2]
-
-    for i in range(half_size + 1, n - half_size):
-        old_val = arr[i - half_size - 1]
-        idx = np.searchsorted(window, old_val)
-        if idx < filter_size:
-            window[idx:filter_size-1] = window[idx+1:filter_size]
-            window[filter_size-1] = pad_value
-        new_val = arr[i + half_size]
-        idx = np.searchsorted(window[:filter_size-1], new_val)
-        if idx < filter_size - 1:
-            window[idx+1:filter_size] = window[idx:filter_size-1]
-            window[idx] = new_val
-        else:
-            window[filter_size-1] = new_val
-        output[i] = (window[filter_size // 2 - 1] + window[filter_size // 2]) / 2 if filter_size % 2 == 0 else window[filter_size // 2]
-
-    for k in range(half_size):
-        if k < n:
-            output[k] = 0.0
-        if n - 1 - k < n:
-            output[n - 1 - k] = 0.0
-    return output
-
-@numba.jit(nopython=True, parallel=True)
-def horizontal_median_filter(spectrogram, filter_size):
-    rows, cols = spectrogram.shape
-    output = np.zeros_like(spectrogram)
-    if rows == 0 or cols == 0:
-        return output
-
-    filter_size = numba.int64(filter_size)
-    for row in numba.prange(rows):
-        output[row, :] = sliding_median_1d(spectrogram[row, :], filter_size)
-    return output
-
-@numba.jit(nopython=True, parallel=True)
-def vertical_median_filter(spectrogram, filter_size):
-    rows, cols = spectrogram.shape
-    output = np.zeros_like(spectrogram)
-    if rows == 0 or cols == 0:
-        return output
-
-    filter_size = numba.int64(filter_size)
-    for col in numba.prange(cols):
-        output[:, col] = sliding_median_1d(spectrogram[:, col], filter_size)
-    return output
+from track_analysis.components.track_analysis.blaze.blaze import Blaze
 
 
 class MedianFilterCalculator:
-    def __init__(self, logger: HoornLogger):
+    def __init__(self,
+                 logger: HoornLogger,
+                 blaze: Blaze,
+                 db_to_power_func: Callable[[np.ndarray], np.ndarray],
+                 ):
         self._logger = logger
         self._separator: str = self.__class__.__name__
 
-    def median_filter_compute(
+        self._blaze = blaze
+        self._db_to_power_func = db_to_power_func
+
+    @staticmethod
+    def _validate_power_db_spectrogram(power_db_spectrogram: np.ndarray) -> None:
+        if np.isnan(power_db_spectrogram).any():
+            raise ValueError("Power dB Spectrogram cannot contain NaN values.")
+        if not np.issubdtype(power_db_spectrogram.dtype, np.number):
+            raise ValueError("Power dB Spectrogram must have numeric dtype")
+
+    @staticmethod
+    def _get_frames_per_second(audio_sample_rate: int, hop_size_samples: int) -> float:
+        return audio_sample_rate / float(hop_size_samples)
+
+    @staticmethod
+    def _get_hertz_bin(audio_sample_rate: int, frame_size_samples: int) -> float:
+        return audio_sample_rate / float(frame_size_samples)
+
+    @staticmethod
+    def _get_harmonic_kernel(harmonic_time_s: float, frames_per_second: float) -> int:
+        return int(round(harmonic_time_s * frames_per_second))
+
+    @staticmethod
+    def _get_percussive_kernel(percussive_band_hz: float, bin_hertz: float) -> int:
+        return int(round(percussive_band_hz / bin_hertz))
+
+    def median_filter_compute_harmonic_and_percussive(
             self,
-            power_spectrogram: np.ndarray,
+            power_db_spectrogram: np.ndarray,
             audio_sample_rate: int,
-            power_spectrogram_hop_size_frames: int,
-            filter_duration_seconds: float = 0.2
+            frame_size_samples: int,
+            hop_size_samples: int,
+            *,
+            harmonic_time_s: float = 0.75,
+            percussive_band_hz: float = 400.0,
+            harmonic_kernel_frames: int | None = None,
+            percussive_kernel_bins: int | None = None,
+            return_power: bool = True,
+            num_bins: int = 4096
     ) -> Tuple[np.ndarray, np.ndarray]:
-        if np.nan in power_spectrogram:
-            raise ValueError("Power Spectrogram cannot contain NaN values.")
+        self._validate_power_db_spectrogram(power_db_spectrogram)
 
-        if not np.issubdtype(power_spectrogram.dtype, np.number):
-            raise ValueError("Spectrogram must have numeric dtype")
+        frames_per_second = self._get_frames_per_second(audio_sample_rate, hop_size_samples)
+        bin_hertz = self._get_hertz_bin(audio_sample_rate, frame_size_samples)
 
-        filter_size = ceil((audio_sample_rate / power_spectrogram_hop_size_frames) * filter_duration_seconds)
-        self._logger.debug(f"DETERMINED FILTER SIZE: {filter_size} - configuration: [target seconds={filter_duration_seconds}, audio_sr={audio_sample_rate}, hop_size={power_spectrogram_hop_size_frames}]", separator=self._separator)
+        kernel_harmonic = harmonic_kernel_frames or self._get_harmonic_kernel(harmonic_time_s, frames_per_second)
+        kernel_percussive = percussive_kernel_bins or self._get_percussive_kernel(percussive_band_hz, bin_hertz)
 
-        harmonic_filter = horizontal_median_filter(power_spectrogram, filter_size)
-        percussive_filter = vertical_median_filter(power_spectrogram, filter_size)
+        self._logger.trace(
+            f"HPSS kernels -> harmonic_time: {kernel_harmonic} frames (~{kernel_harmonic/frames_per_second:.2f}s), "
+            f"percussive_freq: {kernel_percussive} bins (~{kernel_percussive*bin_hertz:.0f} Hz)",
+            separator=self._separator,
+        )
+
+        spec_f32 = np.ascontiguousarray(power_db_spectrogram, dtype=np.float32)
+
+        (harmonic_f32, percussive_f32) = self._blaze.filters_rank_median_2d_both_compute(
+            spec_f32, kernel_harmonic, kernel_percussive, num_bins
+        )
+
+        dtype_out = power_db_spectrogram.dtype
+        harmonic_filter = harmonic_f32.astype(dtype_out, copy=False)
+        percussive_filter = percussive_f32.astype(dtype_out, copy=False)
+
+        if return_power:
+            harmonic_power = self._db_to_power_func(harmonic_filter)
+            percussive_power = self._db_to_power_func(percussive_filter)
+            return harmonic_power, percussive_power
 
         return harmonic_filter, percussive_filter
+
+    def median_filter_compute_horizontal(
+            self,
+            power_db_spectrogram: np.ndarray,
+            audio_sample_rate: int,
+            hop_size_samples: int,
+            *,
+            harmonic_time_s: float = 0.75,
+            harmonic_kernel_frames: int | None = None,
+            return_power: bool = True,
+            num_bins: int = 4096
+    ) -> np.ndarray:
+        self._validate_power_db_spectrogram(power_db_spectrogram)
+
+        frames_per_second = self._get_frames_per_second(audio_sample_rate, hop_size_samples)
+        kernel_harmonic = harmonic_kernel_frames or self._get_harmonic_kernel(harmonic_time_s, frames_per_second)
+
+        self._logger.debug(
+            f"HPSS kernels -> harmonic_time: {kernel_harmonic} frames (~{kernel_harmonic/frames_per_second:.2f}s)",
+            separator=self._separator,
+        )
+
+        spec_f32 = np.ascontiguousarray(power_db_spectrogram, dtype=np.float32)
+
+        harmonic_f32 = self._blaze.filters_rank_median_2d_horizontal_compute(
+            spec_f32, kernel_harmonic, num_bins
+        )
+
+        dtype_out = power_db_spectrogram.dtype
+        harmonic_db = harmonic_f32.astype(dtype_out, copy=False)
+
+        if return_power:
+            harmonic_power = self._db_to_power_func(harmonic_db)
+            return harmonic_power
+
+        return harmonic_db
+
+    def median_filter_compute_vertical(
+            self,
+            power_db_spectrogram: np.ndarray,
+            audio_sample_rate: int,
+            frame_size_samples: int,
+            *,
+            percussive_band_hz: float = 400.0,
+            percussive_kernel_bins: int | None = None,
+            return_power: bool = True,
+            num_bins: int = 4096
+    ) -> np.ndarray:
+        self._validate_power_db_spectrogram(power_db_spectrogram)
+
+        bin_hertz = self._get_hertz_bin(audio_sample_rate, frame_size_samples)
+        kernel_percussive = percussive_kernel_bins or self._get_percussive_kernel(percussive_band_hz, bin_hertz)
+
+        self._logger.debug(
+            f"HPSS kernels -> percussive_freq: {kernel_percussive} bins (~{kernel_percussive*bin_hertz:.0f} Hz)",
+            separator=self._separator,
+        )
+
+        spec_f32 = np.ascontiguousarray(power_db_spectrogram, dtype=np.float32)
+        percussive_f32 = self._blaze.filters_rank_median_2d_vertical_compute(spec_f32, kernel_percussive, num_bins)
+
+        dtype_out = power_db_spectrogram.dtype
+        percussive_db = percussive_f32.astype(dtype_out, copy=False)
+
+        if return_power:
+            return self._db_to_power_func(percussive_db)
+
+        return percussive_db

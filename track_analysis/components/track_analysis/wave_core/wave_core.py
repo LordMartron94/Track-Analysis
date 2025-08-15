@@ -4,7 +4,9 @@ from typing import Tuple, Callable
 import numpy as np
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
+from track_analysis.components.track_analysis.blaze.blaze import Blaze
 from track_analysis.components.track_analysis.wave_core._internal.audio_reader import AudioReader
+from track_analysis.components.track_analysis.wave_core._internal.hpss_decomposer import HPSSDecomposer
 from track_analysis.components.track_analysis.wave_core._internal.median_filter_calculator import MedianFilterCalculator
 from track_analysis.components.track_analysis.wave_core._internal.stft_calculator import STFTCalculator
 
@@ -16,13 +18,17 @@ class WaveCore:
     You can expect the highest possible performance for the provided methods, as every method is meticulously benchmarked and compared.
     All to provide the best speed as is possible within Python's limits.
 
-    For some features (i.e., the median filter), an extremely fast manual implementation using pure numpy and numba have been made.
+    Uses the `Blaze` library internally for extremely fast computations where applicable.
     """
     def __init__(self, logger: HoornLogger):
         self._logger = logger
+        self._blaze: Blaze = Blaze(logger)
         self._reader = AudioReader()
         self._stft_calculator = STFTCalculator(logger)
-        self._median_filter_calculator = MedianFilterCalculator(logger)
+        self._median_filter_calculator = MedianFilterCalculator(logger, self._blaze, self.db_to_power_convert)
+        self._hpss_decomposer = HPSSDecomposer(logger)
+
+    #region BASIC
 
     def file_read(self,
                   audio_path: Path,
@@ -44,13 +50,17 @@ class WaveCore:
         """
         return self._reader.file_read(audio_path, output_sample_rate, convert_to_mono, output_dtype)
 
+    #endregion
+
+    #region STFT
+
     def stft_compute(
             self,
             raw_audio: np.ndarray,
             sample_rate: int,
             overlap_factor: float = 0.25,
             frame_size_ms: int = 93,
-            window_func: Callable[[bool | int | float ], np.ndarray] = np.hanning,
+            window_func: Callable[[int], np.ndarray] = np.hanning,
     ) -> Tuple[np.ndarray, int, int]:
         """
         Computes the Short-Time Fourier Transform (STFT) of an audio signal.
@@ -75,31 +85,190 @@ class WaveCore:
             window_func,
         )
 
-    def median_filter_compute(
+    #endregion
+
+    #region MEDIAN
+
+    def median_filter_compute_harmonic_and_percussive(
             self,
-            power_spectrogram: np.ndarray,
+            power_db_spectrogram: np.ndarray,
             audio_sample_rate: int,
-            power_spectrogram_hop_size_frames: int,
-            filter_duration_seconds: float = 0.2
+            frame_size_samples: int,
+            hop_size_samples: int,
+            *,
+            harmonic_time_s: float = 0.75,
+            percussive_band_hz: float = 400.0,
+            harmonic_kernel_frames: int | None = None,
+            percussive_kernel_bins: int | None = None,
+            return_power: bool = True,
+            num_bins: int = 4096
     ) -> Tuple[np.ndarray, np.ndarray]:
-        """
-        Computes harmonic and percussive median filters on a power spectrogram.
+        """Computes harmonic and percussive components using median filtering.
+
+        This function separates a power spectrogram into its harmonic and percussive
+        parts by applying median filters along the time and frequency axes,
+        respectively.
 
         Args:
-            power_spectrogram (np.ndarray): The power spectrogram.
-            audio_sample_rate (int): The sample rate of the audio.
-            power_spectrogram_hop_size_frames (int): The hop size of the power spectrogram.
-            filter_duration_seconds (float): The desired duration of the filter.
+            power_db_spectrogram (np.ndarray): The input power dB spectrogram, expected as a
+                2D array of shape `[frequency, time]` (expected in 10*log(power) format).
+            audio_sample_rate (int): Sample rate of the original audio in Hz.
+            frame_size_samples (int): The frame size (e.g., FFT window size) in samples.
+            hop_size_samples (int): The hop size between frames in samples.
+            harmonic_time_s (float): The length of the median filter for harmonic
+                separation in seconds. Used if `harmonic_kernel_frames` is not set.
+            percussive_band_hz (float): The width of the median filter for percussive
+                separation in Hertz. Used if `percussive_kernel_bins` is not set.
+            harmonic_kernel_frames (int | None): An explicit size for the harmonic
+                filter kernel in frames. If provided, this overrides `harmonic_time_s`.
+            percussive_kernel_bins (int | None): An explicit size for the percussive
+                filter kernel in frequency bins. If provided, this overrides
+                `percussive_band_hz`.
+            return_power (bool): Whether to return a power spectrogram instead of a decibels one.
+            num_bins (int): The number of bins to use for quantization. Values between 2048 and 4096 are recommended for speed and quality.
 
         Returns:
-            The harmonic and percussive median filters respectively (harmonic, percussive).
+            Tuple[np.ndarray, np.ndarray]: A tuple containing the harmonic and
+                percussive spectrograms, respectively. Both have the same shape as
+                the input `power_db_spectrogram`.
+
+        Notes:
+            This implementation uses a high-performance, Numba-jitted kernel that
+            is approximately 6x faster than the equivalent `scipy.ndimage.median_filter`
+            implementation when using dB domain. To achieve this speed, float values are temporarily
+            quantized to 16-bit integers, resulting in a tiny, typically
+            imperceptible, loss of precision.
         """
-        return self._median_filter_calculator.median_filter_compute(
-            power_spectrogram,
+        return self._median_filter_calculator.median_filter_compute_harmonic_and_percussive(
+            power_db_spectrogram,
             audio_sample_rate,
-            power_spectrogram_hop_size_frames,
-            filter_duration_seconds,
+            frame_size_samples,
+            hop_size_samples,
+            harmonic_time_s=harmonic_time_s,
+            percussive_band_hz=percussive_band_hz,
+            harmonic_kernel_frames=harmonic_kernel_frames,
+            percussive_kernel_bins=percussive_kernel_bins,
+            return_power=return_power,
+            num_bins=num_bins
         )
+
+    def median_filter_compute_harmonic(
+            self,
+            power_db_spectrogram: np.ndarray,
+            audio_sample_rate: int,
+            hop_size_samples: int,
+            *,
+            harmonic_time_s: float = 0.75,
+            harmonic_kernel_frames: int | None = None,
+            return_power: bool = True,
+            num_bins: int = 4096
+    ) -> np.ndarray:
+        """Computes harmonic component using median filtering.
+
+        This function separates a power spectrogram into its harmonic
+        part by applying a median filter along the time axis.
+
+        Args:
+            power_db_spectrogram (np.ndarray): The input power dB spectrogram, expected as a
+                2D array of shape `[frequency, time]` (expected in 10*log(power) format).
+            audio_sample_rate (int): Sample rate of the original audio in Hz.
+            hop_size_samples (int): The hop size between frames in samples.
+            harmonic_time_s (float): The length of the median filter for harmonic
+                separation in seconds. Used if `harmonic_kernel_frames` is not set.
+            harmonic_kernel_frames (int | None): An explicit size for the harmonic
+                filter kernel in frames. If provided, this overrides `harmonic_time_s`.
+            return_power (bool): Whether to return a power spectrogram instead of a decibels one.
+            num_bins (int): The number of bins to use for quantization. Values between 2048 and 4096 are recommended for speed and quality.
+
+        Returns:
+            np.ndarray: An array containing the harmonic component. It has the same shape as
+                the input `power_db_spectrogram`.
+
+        Notes:
+            This implementation uses a high-performance, Numba-jitted kernel that
+            is approximately 6x faster than the equivalent `scipy.ndimage.median_filter`
+            implementation when using dB domain. To achieve this speed, float values are temporarily
+            quantized to 16-bit integers, resulting in a tiny, typically
+            imperceptible, loss of precision.
+        """
+        return self._median_filter_calculator.median_filter_compute_horizontal(
+            power_db_spectrogram,
+            audio_sample_rate,
+            hop_size_samples,
+            harmonic_time_s=harmonic_time_s,
+            harmonic_kernel_frames=harmonic_kernel_frames,
+            return_power=return_power,
+            num_bins=num_bins
+        )
+
+    def median_filter_compute_percussive(
+            self,
+            power_db_spectrogram: np.ndarray,
+            audio_sample_rate: int,
+            frame_size_samples: int,
+            *,
+            percussive_band_hz: float = 400.0,
+            percussive_kernel_bins: int | None = None,
+            return_power: bool = True,
+            num_bins: int = 4096
+    ) -> np.ndarray:
+        """Computes percussive component using median filtering.
+
+        This function separates a power spectrogram into its percussive
+        part by applying a median filter along the frequency axis.
+
+        Args:
+            power_db_spectrogram (np.ndarray): The input power dB spectrogram, expected as a
+                2D array of shape `[frequency, time]` (expected in 10*log(power) format).
+            audio_sample_rate (int): Sample rate of the original audio in Hz.
+            frame_size_samples (int): The frame size (e.g., FFT window size) in samples.
+            percussive_band_hz (float): The width of the median filter for percussive
+                separation in Hertz. Used if `percussive_kernel_bins` is not set.
+            percussive_kernel_bins (int | None): An explicit size for the percussive
+                filter kernel in frequency bins. If provided, this overrides
+                `percussive_band_hz`.
+            return_power (bool): Whether to return a power spectrogram instead of a decibels one.
+            num_bins (int): The number of bins to use for quantization. Values between 2048 and 4096 are recommended for speed and quality.
+
+        Returns:
+            np.ndarray: An array containing the percussive component. It has the same shape as
+                the input `power_db_spectrogram`.
+
+        Notes:
+            This implementation uses a high-performance, Numba-jitted kernel that
+            is approximately 6x faster than the equivalent `scipy.ndimage.median_filter`
+            implementation when using dB domain. To achieve this speed, float values are temporarily
+            quantized to 16-bit integers, resulting in a tiny, typically
+            imperceptible, loss of precision.
+        """
+        return self._median_filter_calculator.median_filter_compute_vertical(
+            power_db_spectrogram,
+            audio_sample_rate,
+            frame_size_samples,
+            percussive_band_hz=percussive_band_hz,
+            percussive_kernel_bins=percussive_kernel_bins,
+            return_power=return_power,
+            num_bins=num_bins
+        )
+
+    #endregion
+
+    #region SPECTROGRAM
+
+    @staticmethod
+    def spectrogram_power_compute(stft_matrix: np.ndarray, exponent: float = 2.0) -> np.ndarray:
+        """
+        Convenience method to directly compute a power spectrogram from a complex STFT matrix.
+
+        Args:
+            stft_matrix (np.ndarray): The complex STFT matrix.
+            exponent (float): The exponent to use for the magnitude computation.
+
+        Returns:
+            np.ndarray: The power spectrogram.
+        """
+
+        return np.abs(stft_matrix) ** exponent
 
     @staticmethod
     def spectrogram_magnitude_compute(stft_matrix: np.ndarray) -> np.ndarray:
@@ -115,18 +284,86 @@ class WaveCore:
         return np.abs(stft_matrix)
 
     @staticmethod
-    def spectrogram_power_convert(magnitudes_stft: np.ndarray) -> np.ndarray:
+    def spectrogram_power_convert(magnitudes_stft: np.ndarray, exponent: float = 2.0) -> np.ndarray:
         """
         Converts the magnitude spectrogram to a power spectrogram.
 
         Args:
             magnitudes_stft: The stft matrix to compute the squared magnitudes from.
+            exponent (float): The exponent to use for the magnitude computation.
 
         Returns:
             The squared magnitudes of the stft matrix.
         """
 
-        return np.square(magnitudes_stft)
+        return magnitudes_stft ** exponent
+
+    #endregion
+
+    #region HPSS
+
+    def hpss_decompose(
+            self,
+            original_stft: np.ndarray,
+            harmonic_power: np.ndarray,
+            percussive_power: np.ndarray,
+            harmonic_margin: float = 1.0,
+            percussive_margin: float = 6.0,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """
+        Decompose a complex STFT into harmonic and percussive components using
+        complementary **binary masks** derived from precomputed power maps.
+
+        Args:
+            original_stft : np.ndarray
+                Complex-valued STFT to be masked.
+                Shape: (freq_bins, frames) or (..., freq_bins, frames).
+                Dtype: complex64/complex128 (phase is preserved).
+            harmonic_power : np.ndarray
+                Non-negative real-valued **power** estimate emphasizing harmonics
+                (typically a median filter along time). Must be the same shape as
+                `original_stft` (or broadcastable to it).
+            percussive_power : np.ndarray
+                Non-negative real-valued **power** estimate emphasizing percussives
+                (typically a median filter along frequency). Must match `harmonic_power`
+                in shape/broadcasting.
+            harmonic_margin : float, optional
+                Margin for the harmonic decision. Effective rule in the power domain:
+                a bin is **harmonic** if
+                    `H >= (harmonic_margin ** 2) * P`.
+                Larger values make the harmonic assignment more conservative.
+            percussive_margin : float, optional
+                Margin for the percussive decision. Effective rule in the power domain:
+                    `P >= (percussive_margin ** 2) * H`
+                **and** the bin was not already assigned to harmonic (mutual exclusion).
+                Larger values make percussive assignment more conservative.
+
+        Returns:
+            harmonic : np.ndarray
+                STFT with only harmonic bins retained; same shape/dtype as `original_stft`.
+            percussive : np.ndarray
+                STFT with only percussive bins retained; same shape/dtype as `original_stft`.
+
+        Notes:
+            - Masks are **binary** (0/1) and **complementary** (no overlap).
+              Ties go to **harmonic** because the harmonic test uses `>=`,
+              and the percussive mask is clipped by `(1 - harmonic_mask)`.
+            - Inputs should be consistently scaled as **power** maps if you want
+              the margin semantics above; the code compares in the power domain.
+            - Complexity is O(N) over the number of STFT bins; memory use is linear.
+        """
+
+        return self._hpss_decomposer.hpss_decompose(
+            original_stft=original_stft,
+            harmonic_power=harmonic_power,
+            percussive_power=percussive_power,
+            harmonic_margin=harmonic_margin,
+            percussive_margin=percussive_margin
+        )
+
+    #endregion
+
+    #region CONVERSION
 
     @staticmethod
     def magnitudes_to_db_convert(magnitude_stft: np.ndarray, ref: float | Callable = np.max) -> np.ndarray:
@@ -172,3 +409,18 @@ class WaveCore:
 
         return 10.0 * log_spec
 
+    @staticmethod
+    def db_to_power_convert(db_stft: np.ndarray) -> np.ndarray:
+        """
+        Transforms a decibels stft to power stft.
+
+        Args:
+            db_stft: The dB stft to be transformed.
+
+        Returns:
+            The transformed dB stft in power.
+        """
+
+        return np.power(10.0, db_stft / 10)
+
+    #endregion

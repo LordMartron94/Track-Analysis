@@ -1,48 +1,13 @@
 from math import ceil
 from typing import List, Callable, Tuple
 
-import numba
 import numpy as np
-import scipy
 from scipy.ndimage import median_filter
-from skimage.filters import median
-from skimage.morphology import footprint_rectangle
 
 from track_analysis.components.track_analysis.wave_core.wave_core import WaveCore
 from track_analysis.components.track_analysis.wave_scope.wave_scope import WaveScope
 from track_analysis.tests.benchmarks.benchmark_suite_interface import IBenchmarkSuite
 from track_analysis.tests.constants import TEST_PATH, LOGGER
-
-
-@numba.jit(nopython=True, parallel=True)
-def manual_vertical_median_filter(spectrogram, filter_size) -> np.ndarray:
-    output = np.zeros_like(spectrogram)
-    half_size = filter_size // 2
-
-    for col in numba.prange(spectrogram.shape[1]):
-        for row in range(spectrogram.shape[0]):
-            start = max(0, row - half_size)
-            end = min(spectrogram.shape[0], row + half_size + 1)
-
-            neighborhood = spectrogram[start:end, col]
-            output[row, col] = np.median(neighborhood)
-
-    return output
-
-@numba.jit(nopython=True, parallel=True)
-def manual_horizontal_median_filter(spectrogram, filter_size) -> np.ndarray:
-    output = np.zeros_like(spectrogram)
-    half_size = filter_size // 2
-
-    for row in numba.prange(spectrogram.shape[0]):
-        for col in range(spectrogram.shape[1]):
-            start = max(0, col - half_size)
-            end = min(spectrogram.shape[1], col + half_size + 1)
-
-            neighborhood = spectrogram[row, start:end]
-            output[row, col] = np.median(neighborhood)
-
-    return output
 
 
 class MedianFilteringSuite(IBenchmarkSuite):
@@ -52,23 +17,27 @@ class MedianFilteringSuite(IBenchmarkSuite):
 
         audio_path = TEST_PATH
         raw_audio, sample_rate = wave_core.file_read(audio_path)
-
         self._audio_sr = sample_rate
 
         stft_matrix, used_frame_size, used_hop_size = wave_core.stft_compute(raw_audio, sample_rate)
-
+        self._used_frame_size = used_frame_size
         self._used_hop_size = used_hop_size
 
+        # Power (non-negative), then dB for WaveCore/refs
         magnitude_spectrogram = wave_core.spectrogram_magnitude_compute(stft_matrix)
         self._power_spectrogram = wave_core.spectrogram_power_convert(magnitude_spectrogram)
-
-        if np.nan in self._power_spectrogram:
+        if np.isnan(self._power_spectrogram).any():
             raise ValueError("Power Spectrogram contains NaNs")
 
-        filter_duration_seconds = 0.2
+        # dB reference for filtering
+        self._power_db = wave_core.power_to_db_convert(np.maximum(1e-12, self._power_spectrogram))
 
+        filter_duration_seconds = 0.2
         self._filter_size = ceil((self._audio_sr / self._used_hop_size) * filter_duration_seconds)
-        self._logger.debug(f"DETERMINED FILTER SIZE: {self._filter_size} - configuration: [target seconds={filter_duration_seconds}, audio_sr={self._audio_sr}, hop_size={self._used_hop_size}]")
+        self._logger.debug(
+            f"DETERMINED FILTER SIZE: {self._filter_size} - configuration: "
+            f"[target seconds={filter_duration_seconds}, audio_sr={self._audio_sr}, hop_size={self._used_hop_size}]"
+        )
 
     @property
     def benchmark_settings(self) -> Tuple[int, int]:
@@ -76,100 +45,61 @@ class MedianFilteringSuite(IBenchmarkSuite):
 
     @property
     def benchmark_suite_name(self) -> str:
-        return "Median Filtering V6"
+        return "Median Filtering V10"
 
     def get_methods(self) -> List[Callable]:
         return [
             self._scipy_median_filter,
-            # self._scipy_median_filter_2d,
-            # self._manual_median_filter,
             self._manual_median_filter_optimized
         ]
 
     def _scipy_median_filter(self) -> Tuple[np.ndarray, np.ndarray]:
-        harmonic_filter = median_filter(
-            input=self._power_spectrogram,
-            size=(self._filter_size, 1)
-        )
-
-        percussive_filter = median_filter(
-            input=self._power_spectrogram,
-            size=(1, self._filter_size)
-        )
-
-        return harmonic_filter, percussive_filter
-
-    def _scipy_median_filter_2d(self) -> Tuple[np.ndarray, np.ndarray]:
-        harmonic_filter = scipy.signal.medfilt2d(
-            self._power_spectrogram,
-            kernel_size=(self._filter_size, 1)
-        )
-
-        # For the percussive filter
-        percussive_filter = scipy.signal.medfilt2d(
-            self._power_spectrogram,
-            kernel_size=(1, self._filter_size)
-        )
-
-        return harmonic_filter, percussive_filter
-
-    def _scikit_median_filter(self) -> Tuple[np.ndarray, np.ndarray]:
-        harmonic_footprint = footprint_rectangle((self._filter_size, 1))
-        harmonic_filter = median(self._power_spectrogram, footprint=harmonic_footprint)
-
-        percussive_footprint = footprint_rectangle((1, self._filter_size))
-        percussive_filter = median(self._power_spectrogram, footprint=percussive_footprint)
-
-        return harmonic_filter, percussive_filter
-
-    def _manual_median_filter(self) -> Tuple[np.ndarray, np.ndarray]:
-        harmonic_filter = manual_horizontal_median_filter(self._power_spectrogram, self._filter_size)
-        percussive_filter = manual_vertical_median_filter(self._power_spectrogram, self._filter_size)
-
-        return harmonic_filter, percussive_filter
+        harmonic_db = median_filter(self._power_db, size=(1, self._filter_size), mode="reflect")
+        percussive_db = median_filter(self._power_db, size=(self._filter_size, 1), mode="reflect")
+        return harmonic_db, percussive_db
 
     def _manual_median_filter_optimized(self) -> Tuple[np.ndarray, np.ndarray]:
-        return self._wave_core.median_filter_compute(
-            self._power_spectrogram,
-            self._audio_sr,
-            self._used_hop_size,
+        return self._wave_core.median_filter_compute_harmonic_and_percussive(
+            power_db_spectrogram=self._power_db,
+            audio_sample_rate=self._audio_sr,
+            frame_size_samples=self._used_frame_size,
+            hop_size_samples=self._used_hop_size,
+            harmonic_kernel_frames=self._filter_size,
+            percussive_kernel_bins=self._filter_size,
+            return_power=False,
+            num_bins=4096,
         )
 
 
 if __name__ == "__main__":
-    # --- Setup and Data Generation (no changes here) ---
     visualizer: WaveScope = WaveScope(LOGGER)
     suite = MedianFilteringSuite(LOGGER)
+    suite.prepare()
 
-    # Run all filtering methods
-    harmonic_filter, percussive_filter = suite._manual_median_filter()
-    harmonic_filter_optimized, percussive_filter_optimized = suite._manual_median_filter_optimized()
+    # Baseline (SciPy) in dB
+    harm_ref_db, perc_ref_db = suite._scipy_median_filter()
+    # Optimized (WaveCore) in dB
+    harm_wc_db, perc_wc_db   = suite._manual_median_filter_optimized()
 
-    # --- Prepare all PlotData objects (no changes here) ---
-    original_plot = visualizer.filtered_spectrogram_plot_prepare(
-        suite._power_spectrogram,
-        title="Original Power Spectrogram"
+    # Show original in dB for consistency
+    original_plot = visualizer.filtered_power_db_spectrogram_plot_prepare(
+        suite._power_db, title="Original dB Spectrogram"
     )
-    # Prepare plots for scipy.ndimage
-    harmonic_plot = visualizer.filtered_spectrogram_plot_prepare(harmonic_filter, title="Harmonic (regular)")
-    percussive_plot = visualizer.filtered_spectrogram_plot_prepare(percussive_filter, title="Percussive (regular)")
 
-    harmonic_plot_v2 = visualizer.filtered_spectrogram_plot_prepare(harmonic_filter, title="Harmonic (optimized)")
-    percussive_plot_v2 = visualizer.filtered_spectrogram_plot_prepare(percussive_filter, title="Percussive (optimized)")
-
-    # --- Group plots by method and add them as navigable pages ---
-
-    # Page 1: SciPy (ndimage) Comparison
+    # Page 1: SciPy (baseline)
+    harm_plot_ref = visualizer.filtered_power_db_spectrogram_plot_prepare(harm_ref_db, "Harmonic (SciPy dB)")
+    perc_plot_ref = visualizer.filtered_power_db_spectrogram_plot_prepare(perc_ref_db, "Percussive (SciPy dB)")
     visualizer.plot_page_add(
-        plots=[original_plot, harmonic_plot, percussive_plot],
-        page_title="Page 1/2: regular"
+        plots=[original_plot, harm_plot_ref, perc_plot_ref],
+        page_title="Page 1/2: SciPy baseline (dB)"
     )
 
-    # Page 2: SciPy (signal) Comparison
+    # Page 2: WaveCore (optimized)
+    harm_plot_wc  = visualizer.filtered_power_db_spectrogram_plot_prepare(harm_wc_db, "Harmonic (WaveCore dB)")
+    perc_plot_wc  = visualizer.filtered_power_db_spectrogram_plot_prepare(perc_wc_db, "Percussive (WaveCore dB)")
     visualizer.plot_page_add(
-        plots=[original_plot, harmonic_plot_v2, percussive_plot_v2],
-        page_title="Page 2/2: optimized"
+        plots=[original_plot, harm_plot_wc, perc_plot_wc],
+        page_title="Page 2/2: WaveCore optimized (dB)"
     )
 
-    # --- Launch the interactive navigator ---
-    visualizer.plot_pages_show(main_title="Median Filter Implementation Comparison")
+    # visualizer.plot_pages_show(main_title="Median Filter Implementation Comparison (dB domain)")
