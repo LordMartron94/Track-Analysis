@@ -302,6 +302,123 @@ class WaveCore:
 
     #region SEPARATION
 
+    def hpss_decompose_pipeline(self,
+                                audio: Path | np.ndarray,
+                                *,
+                                output_sample_rate: int | None = 22050,
+                                convert_to_mono: bool = True,
+                                dtype: np.dtype = np.float32,
+                                stft_overlap_factor: float = 0.25,
+                                stft_frame_size_ms: int = 93,
+                                stft_window_func: Callable[[int], np.ndarray] = np.hanning,
+                                power_compute_exponent: float = 2.0,
+                                power_to_db_db_ref: float | Callable = np.max,
+                                median_filter_harmonic_time_s: float = 0.75,
+                                median_filter_percussive_band_hz: float = 400.0,
+                                median_filter_harmonic_kernel_frames: int | None = None,
+                                median_filter_percussive_kernel_bins: int | None = None,
+                                median_filter_num_bins: int = 4096,
+                                harmonic_mask_margin: float = 1.0,
+                                percussive_mask_margin: float = 6.0) -> Tuple[np.ndarray, np.ndarray]:
+        """
+        Convenience method to perform a full Harmonic–Percussive Source Separation (HPSS)
+        from raw audio or an audio file in one call.
+
+        This function sequentially executes:
+            1. Audio loading (if a file path is provided)
+            2. STFT computation
+            3. Power spectrogram calculation
+            4. Conversion to decibels
+            5. Harmonic and percussive power estimation via median filtering
+            6. Binary-mask HPSS decomposition
+
+        It is intended for cases where only the final harmonic/percussive
+        STFTs are needed (e.g., benchmarking this pipeline against another
+        library) and intermediary results will not be reused.
+        If you need access to intermediate computations — for caching,
+        inspection, or further processing — call the individual methods
+        directly instead of this pipeline.
+
+        Args:
+            audio (Path | np.ndarray): Either a file path to the audio or a
+                NumPy array of samples. If passing an array, `output_sample_rate`
+                must be provided.
+            output_sample_rate (int | None): Sample rate to load or resample to.
+                If `None` and `audio` is a Path, uses the file's native rate.
+            convert_to_mono (bool): Whether to downmix to mono during loading.
+            dtype (np.dtype): Data type for the loaded/processed audio samples.
+            stft_overlap_factor (float): Frame overlap fraction in STFT (0–1).
+            stft_frame_size_ms (int): STFT frame size in milliseconds.
+            stft_window_func (Callable[[int], np.ndarray]): Window function for STFT.
+            power_compute_exponent (float): Exponent for magnitude-to-power conversion.
+            power_to_db_db_ref (float | Callable): Reference level for dB conversion.
+            median_filter_harmonic_time_s (float): Median filter length for harmonic
+                separation in seconds, if `median_filter_harmonic_kernel_frames` not set.
+            median_filter_percussive_band_hz (float): Median filter bandwidth for
+                percussive separation in Hz, if `median_filter_percussive_kernel_bins`
+                not set.
+            median_filter_harmonic_kernel_frames (int | None): Explicit harmonic
+                kernel size in frames (overrides `median_filter_harmonic_time_s`).
+            median_filter_percussive_kernel_bins (int | None): Explicit percussive
+                kernel size in bins (overrides `median_filter_percussive_band_hz`).
+            median_filter_num_bins (int): Quantization bins for median filtering;
+                higher values improve precision at a performance cost.
+            harmonic_mask_margin (float): Power-domain margin for harmonic mask
+                decision. Higher values are more conservative.
+            percussive_mask_margin (float): Power-domain margin for percussive
+                mask decision. Higher values are more conservative.
+
+        Returns:
+            Tuple[np.ndarray, np.ndarray]:
+                - Harmonic STFT (complex-valued)
+                - Percussive STFT (complex-valued)
+              Both arrays have the same shape and dtype as the computed STFT.
+
+        Notes:
+            - Masks are binary and complementary — each bin is either harmonic or
+              percussive, never both.
+            - For performance and modularity, consider calling the underlying
+              methods individually if intermediate results will be reused.
+        """
+        if isinstance(audio, Path):
+            audio, sample_rate = self.file_read(audio, output_sample_rate, convert_to_mono=convert_to_mono, output_dtype=dtype)
+        else:
+            if output_sample_rate is None:
+                raise ValueError("`output_sample_rate` must be provided if the audio is an array of samples.")
+            sample_rate = output_sample_rate
+
+        spectrogram, frame_size, hop_size = self.stft_compute(
+            audio,
+            sample_rate,
+            overlap_factor=stft_overlap_factor,
+            frame_size_ms=stft_frame_size_ms,
+            window_func=stft_window_func,
+        )
+        power_spectrogram = self.spectrogram_power_compute(spectrogram, exponent=power_compute_exponent)
+        power_db_spectrogram = self.power_to_db_convert(power_spectrogram, power_to_db_db_ref)
+        harmonic_power, percussive_power = self.median_filter_compute_harmonic_and_percussive(
+            power_db_spectrogram,
+            sample_rate,
+            frame_size_samples=frame_size,
+            hop_size_samples=hop_size,
+            harmonic_time_s=median_filter_harmonic_time_s,
+            percussive_band_hz=median_filter_percussive_band_hz,
+            harmonic_kernel_frames=median_filter_harmonic_kernel_frames,
+            percussive_kernel_bins=median_filter_percussive_kernel_bins,
+            num_bins=median_filter_num_bins,
+            return_power=True
+        )
+
+        harmonic, percussive = self.hpss_decompose(
+            spectrogram,
+            harmonic_power,
+            percussive_power,
+            harmonic_margin=harmonic_mask_margin,
+            percussive_margin=percussive_mask_margin,
+        )
+
+        return harmonic, percussive
+
     def hpss_decompose(
             self,
             original_stft: np.ndarray,
