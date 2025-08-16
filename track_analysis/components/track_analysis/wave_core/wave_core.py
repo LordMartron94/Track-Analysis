@@ -1,9 +1,11 @@
+import time
 from pathlib import Path
 from typing import Tuple, Callable
 
 import numpy as np
 
 from track_analysis.components.md_common_python.py_common.logging import HoornLogger
+from track_analysis.components.md_common_python.py_common.time_handling import TimeUtils
 from track_analysis.components.track_analysis.blaze.blaze import Blaze
 from track_analysis.components.track_analysis.wave_core._internal.audio_reader import AudioReader
 from track_analysis.components.track_analysis.wave_core._internal.hpss_decomposer import HPSSDecomposer
@@ -22,11 +24,14 @@ class WaveCore:
     """
     def __init__(self, logger: HoornLogger):
         self._logger = logger
+        self._separator: str = self.__class__.__name__
+
         self._blaze: Blaze = Blaze(logger)
         self._reader = AudioReader()
         self._stft_calculator = STFTCalculator(logger)
         self._median_filter_calculator = MedianFilterCalculator(logger, self._blaze, self.db_to_power_convert)
         self._hpss_decomposer = HPSSDecomposer(logger)
+        self._time_utils = TimeUtils()
 
     #region BASIC
 
@@ -380,6 +385,8 @@ class WaveCore:
             - For performance and modularity, consider calling the underlying
               methods individually if intermediate results will be reused.
         """
+        start = time.perf_counter()
+
         if isinstance(audio, Path):
             audio, sample_rate = self.file_read(audio, output_sample_rate, convert_to_mono=convert_to_mono, output_dtype=dtype)
         else:
@@ -416,6 +423,10 @@ class WaveCore:
             harmonic_margin=harmonic_mask_margin,
             percussive_margin=percussive_mask_margin,
         )
+
+        duration = time.perf_counter() - start
+
+        self._logger.debug(f"Finished processing hpss separation in {self._time_utils.format_time(duration, round_digits=8)}!", separator=self._separator)
 
         return harmonic, percussive
 
