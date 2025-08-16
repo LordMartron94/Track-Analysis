@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import List
+import math
 
 from track_analysis.components.md_common_python.py_common.time_handling import TimeUtils, TimeFormat
 from track_analysis.components.track_analysis.doctor._internal.model.algorithm_step_report import AlgorithmStepReport
@@ -46,20 +47,52 @@ class BaseReportFormatter(ABC):
             total_time_b=sum(r.algorithm_b_time_taken_seconds for r in step_reports),
         )
 
+    # noinspection t
     def _get_timing_comparison_line(self, time_a: float, time_b: float) -> str:
-        """Generates a readable string comparing two time values."""
+        """
+        Generates a readable string comparing two time values.
+
+        Now also reports:
+          - Speedup factor (×): how many times faster the faster algorithm is.
+          - Orders of magnitude: log10(speedup factor).
+
+        Notes:
+            - Handles zero/near-zero times safely.
+            - Uses the slower/faster ratio so factor >= 1.
+        """
+        # Equal (within numerical noise)
         if abs(time_a - time_b) < 1e-9:
             return "Both algorithms performed equally."
 
+        # Identify faster/slower
         faster_alg, slower_alg = ("A", "B") if time_a < time_b else ("B", "A")
-        faster_time, slower_time = min(time_a, time_b), max(time_a, time_b)
-        time_diff = slower_time - faster_time
+        faster_time, slower_time = (time_a, time_b) if time_a < time_b else (time_b, time_a)
+        time_diff = max(0.0, slower_time - faster_time)
 
-        if slower_time == 0:
-            return f"Algorithm {faster_alg} was faster (other was 0s)."
+        # Edge cases for zeros/tiny values
+        tiny = 1e-12
+        if slower_time <= tiny and faster_time <= tiny:
+            return f"Both algorithms completed essentially instantly (≤{tiny}s)."
+        if slower_time <= tiny:
+            return f"Algorithm {faster_alg} was faster (other reported ~0s)."
+        if faster_time <= tiny:
+            # Effectively “infinite” speedup — avoid division by ~0
+            percent_diff = 100.0  # faster vs slower ~ 100% improvement
+            return (f"Algorithm {faster_alg} was faster by "
+                    f"{self._time_utils.format_time(time_diff, TimeFormat.HMSMilMic, round_digits=6)} "
+                    f"({percent_diff:.2f}%). (Speedup ≫ 1e12×; orders of magnitude ≫ 12)")
 
-        percent_diff = (time_diff / slower_time) * 100
-        return f"Algorithm {faster_alg} was faster by {self._time_utils.format_time(time_diff, TimeFormat.HMSMilMic, round_digits=6)} ({percent_diff:.2f}%)."
+        # Normal case
+        percent_diff = (time_diff / slower_time) * 100.0
+        factor = slower_time / faster_time  # >= 1
+        orders = math.log10(factor) if factor > 0 else float("inf")
+
+        return (
+            f"Algorithm {faster_alg} was faster by "
+            f"{self._time_utils.format_time(time_diff, TimeFormat.HMSMilMic, round_digits=6)} "
+            f"({percent_diff:.2f}%). "
+            f"(~{factor:.2f}× faster; ~{orders:.2f} orders of magnitude)."
+        )
 
     @abstractmethod
     def _get_report_title(self) -> str:
