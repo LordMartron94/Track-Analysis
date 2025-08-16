@@ -16,8 +16,10 @@ class IBenchmarkSuite:
 
     @property
     @abstractmethod
-    def benchmark_settings(self) -> Tuple[int, int]:
-        """Retrieves the settings for the benchmark configuration. (repetitions, call)"""
+    def benchmark_settings(self) -> Tuple[int, int | str, int, bool, bool, int]:
+        """Retrieves the settings for the benchmark configuration.
+
+        (repetitions, calls [number or 'auto'], threads, pin affinity, measure memory, memory probe runs)"""
 
     @property
     @abstractmethod

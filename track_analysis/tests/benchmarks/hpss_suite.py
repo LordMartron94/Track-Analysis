@@ -1,4 +1,5 @@
-from typing import List, Callable, Tuple
+import os
+from typing import List, Callable, Tuple, Dict
 
 import numpy as np
 import librosa
@@ -22,6 +23,14 @@ class HPSSBenchmarkSuite(IBenchmarkSuite):
         super().__init__(logger)
         self._separator: str = self.__class__.__name__
         self._wave_core: WaveCore = WaveCore(logger)
+
+        self._profiles: Dict[str, Tuple[int, int | str, int, bool, bool, int]] = {
+            "Default": (25, "auto", 1, True, True, 3),
+            "Quick CI Smoke": (8, "auto", 1, False, False, 0),
+            "Peak Throughput": (15, "auto", max(1, os.cpu_count() or 1), False, False, 0),
+            "Peak Throughput with Memory": (15, "auto", max(1, os.cpu_count() or 1), False, True, 3)
+        }
+        self._chosen: str = "Peak Throughput with Memory"
 
     @staticmethod
     def _ensure_min3_then_odd(v: int) -> int:
@@ -61,17 +70,16 @@ class HPSSBenchmarkSuite(IBenchmarkSuite):
         self._power_exponent = 2.0
         self._margin_h = 1.0
         self._margin_p = 6.0
-        self._num_bins = 2048  # your fast default
-        self._top_db = 80      # optional dynamic-range clamp for dB domain, mirrors librosa default
+        self._num_bins = 2048
+        self._top_db = 80
 
     @property
-    def benchmark_settings(self) -> Tuple[int, int]:
-        # (iterations, warmups) — tune as you like
-        return 10, 1
+    def benchmark_settings(self) -> Tuple[int, int | str, int, bool, bool, int]:
+        return self._profiles[self._chosen]
 
     @property
     def benchmark_suite_name(self) -> str:
-        return "Harmonic-Percussive Source Separation (Fair, Core Pipeline)"
+        return f"Harmonic-Percussive Source Separation (Fair, Core Pipeline) [profile={self._chosen}]"
 
     def get_methods(self) -> List[Callable]:
         return [

@@ -38,8 +38,8 @@ class Plugin:
             if suite.benchmark_suite_name == category:
                 suite.prepare()
 
-    def provide_benchmark_suites(self) -> List[Tuple[str, List[Callable], Tuple[int, int]]]:
-        suites: List[Tuple[str, List[Callable], Tuple[int, int]]] = []
+    def provide_benchmark_suites(self) -> List[Tuple[str, List[Callable], Tuple[int, int | str, int, bool, bool, int]]]:
+        suites: List[Tuple[str, List[Callable], Tuple[int, int | str, int, bool, bool, int]]] = []
 
         for suite in self._benchmark_suites:
             suites.append((suite.benchmark_suite_name, suite.get_methods(), suite.benchmark_settings))
