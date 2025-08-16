@@ -1,5 +1,9 @@
+import gc
 import time
-from typing import Protocol, runtime_checkable, Callable, List, Tuple, TypeVar
+import tracemalloc
+from typing import Protocol, runtime_checkable, Callable, List, Tuple, TypeVar, Optional
+
+import psutil
 
 from track_analysis.components.md_common_python.py_common.type_checking.protocol_enforcing import \
     protocol_signatures_check_minimally_valid
@@ -9,7 +13,14 @@ from track_analysis.components.track_analysis.doctor._internal.comprehensive_rep
 from track_analysis.components.track_analysis.doctor._internal.model.algorithm_step_map_entry import \
     AlgorithmStepMapEntry
 from track_analysis.components.track_analysis.doctor._internal.model.algorithm_step_report import AlgorithmStepReport
-from track_analysis.components.track_analysis.doctor._internal.time_report_formatter import TimeReportFormatter
+from track_analysis.components.track_analysis.doctor._internal.model.memory_stats import MemoryStats
+from track_analysis.components.track_analysis.doctor._internal.performance_formatter import PerformanceReportFormatter
+
+try:
+    import torch
+    _HAS_TORCH = True
+except Exception:
+    _HAS_TORCH = False
 
 T = TypeVar("T")
 
@@ -29,7 +40,7 @@ class Doctor:
     """
     An API to diagnose and compare algorithms.
     """
-    def __init__(self, logger: LoggerProtocol):
+    def __init__(self, logger: LoggerProtocol, *, capture_memory: bool = True):
         self._logger = logger
         self._separator: str = self.__class__.__name__
 
@@ -41,10 +52,12 @@ class Doctor:
             raise TypeError("Logger has incompatible signatures:\n  - " + "\n  - ".join(sig_errors))
 
         self._algorithm_steps: List[AlgorithmStepMapEntry] = []
-        self._comprehensive_report_formatter: ComprehensiveReportFormatter = ComprehensiveReportFormatter()
-        self._time_report_formatter: TimeReportFormatter = TimeReportFormatter()
-        self._accuracy_report_formatter: AccuracyReportFormatter = AccuracyReportFormatter()
 
+        self._comprehensive_report_formatter: ComprehensiveReportFormatter = ComprehensiveReportFormatter()
+        self._accuracy_report_formatter: AccuracyReportFormatter = AccuracyReportFormatter()
+        self._performance_report_formatter: PerformanceReportFormatter = PerformanceReportFormatter()
+
+        self._capture_memory = bool(capture_memory)
         self._logger.trace("Successfully initialized.", separator=self._separator)
 
     #region PREPARATION
@@ -96,38 +109,6 @@ class Doctor:
 
     #region DIAGNOSIS
 
-    def diagnosis_reports_run_and_collect(self) -> List[AlgorithmStepReport]:
-        step_reports: List[AlgorithmStepReport] = []
-
-        for algorithm_step in self._algorithm_steps:
-            diagnosis_algorithm_output: T | None = None
-            reference_algorithm_output: T | None = None
-
-            start_diagnosis = time.perf_counter()
-            for func in algorithm_step.algorithm_a_funcs:
-                diagnosis_algorithm_output = func()
-            diagnosis_algorithm_time_taken = time.perf_counter() - start_diagnosis
-
-            start_reference = time.perf_counter()
-            for func in algorithm_step.algorithm_b_funcs:
-                reference_algorithm_output = func()
-            reference_algorithm_time_taken = time.perf_counter() - start_reference
-
-            accuracy_passed, accuracy_failure_reason = algorithm_step.accuracy_func(
-                diagnosis_algorithm_output, reference_algorithm_output
-            )
-
-            step_reports.append(
-                AlgorithmStepReport(
-                    step_name=algorithm_step.step_name,
-                    accuracy_passed=accuracy_passed,
-                    accuracy_failure_reason=accuracy_failure_reason,
-                    algorithm_a_time_taken_seconds=diagnosis_algorithm_time_taken,
-                    algorithm_b_time_taken_seconds=reference_algorithm_time_taken,
-                )
-            )
-        return step_reports
-
     def diagnosis_comprehensive_report_log(self) -> None:
         """
         Runs the full diagnosis and logs a comprehensive report.
@@ -135,21 +116,9 @@ class Doctor:
         This report includes a summary and detailed breakdown of both the
         accuracy and performance (timing) for each step of the algorithms.
         """
-        step_reports = self.diagnosis_reports_run_and_collect()
+        step_reports = self._diagnosis_reports_run_and_collect()
         report = self._comprehensive_report_formatter.format_report(step_reports)
         self._logger.info(f"Comprehensive report:\n{report}", separator=self._separator)
-
-    def diagnosis_time_only_report_log(self) -> None:
-        """
-        Runs the full diagnosis and logs a time-focused report.
-
-        This report analyzes the performance of each algorithm step,
-        comparing the execution times of the two versions. Accuracy results
-        are collected but not included in the final log output.
-        """
-        step_reports = self.diagnosis_reports_run_and_collect()
-        report = self._time_report_formatter.format_report(step_reports)
-        self._logger.info(f"Time-only report:\n{report}", separator=self._separator)
 
     def diagnosis_accuracy_only_report_log(self) -> None:
         """
@@ -159,9 +128,91 @@ class Doctor:
         detailing pass/fail status and failure reasons for each step.
         Timing data is collected but not included in the final log output.
         """
-        step_reports = self.diagnosis_reports_run_and_collect()
+        step_reports = self._diagnosis_reports_run_and_collect()
         report = self._accuracy_report_formatter.format_report(step_reports)
         self._logger.info(f"Accuracy-only report:\n{report}", separator=self._separator)
 
+    def diagnosis_performance_only_report_log(self) -> None:
+        """
+        Runs the full diagnosis and logs a performance-focused report.
+
+        This report focuses on the performance of the diagnosis algorithm,
+        detailing system resources usage in addition to generic timing.
+        """
+
+        step_reports = self._diagnosis_reports_run_and_collect()
+        report = self._performance_report_formatter.format_report(step_reports)
+        self._logger.info(f"Performance report:\n{report}", separator=self._separator)
+
     #endregion DIAGNOSIS
+
+    #region INTERNAL
+
+    def _diagnosis_reports_run_and_collect(self) -> List[AlgorithmStepReport]:
+        step_reports: List[AlgorithmStepReport] = []
+        for algorithm_step in self._algorithm_steps:
+            a_out, a_time, a_mem = self._run_with_metrics(algorithm_step.algorithm_a_funcs)
+            b_out, b_time, b_mem = self._run_with_metrics(algorithm_step.algorithm_b_funcs)
+            passed, reason = algorithm_step.accuracy_func(a_out, b_out)
+            step_reports.append(
+                AlgorithmStepReport(
+                    step_name=algorithm_step.step_name,
+                    accuracy_passed=passed,
+                    accuracy_failure_reason=reason,
+                    algorithm_a_time_taken_seconds=a_time,
+                    algorithm_b_time_taken_seconds=b_time,
+                    algorithm_a_memory=a_mem,
+                    algorithm_b_memory=b_mem,
+                )
+            )
+        return step_reports
+
+    # noinspection t
+    def _run_with_metrics(self, funcs: List[Callable[[], T]]) -> tuple[Optional[T], float, Optional[MemoryStats]]:
+        proc = psutil.Process()
+        gpu_peak = None
+
+        gc.collect()
+        rss_before = proc.memory_info().rss
+        if self._capture_memory:
+            tracemalloc.clear_traces()
+            tracemalloc.start()
+            snap_before = tracemalloc.take_snapshot()
+            if _HAS_TORCH and torch.cuda.is_available():
+                torch.cuda.synchronize()
+                torch.cuda.reset_peak_memory_stats()
+
+        start = time.perf_counter()
+        out: Optional[T] = None
+        for f in funcs:
+            out = f()
+        elapsed = time.perf_counter() - start
+
+        py_cur = py_peak = alloc_count = 0
+        if self._capture_memory:
+            snap_after = tracemalloc.take_snapshot()
+            stats = snap_after.compare_to(snap_before, "lineno")
+            alloc_count = int(sum(max(0, s.count_diff) for s in stats))
+            py_cur, py_peak = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
+            if _HAS_TORCH and torch.cuda.is_available():
+                torch.cuda.synchronize()
+                gpu_peak = int(torch.cuda.max_memory_allocated())
+
+        rss_after = proc.memory_info().rss
+        rss_delta = max(0, int(rss_after - rss_before))
+
+        mem = MemoryStats(
+            process_rss_before_bytes=int(rss_before),
+            process_rss_after_bytes=int(rss_after),
+            process_rss_delta_bytes=rss_delta,
+            py_current_bytes=int(py_cur),
+            py_peak_bytes=int(py_peak),
+            py_alloc_count=int(alloc_count),
+            gpu_peak_bytes=(int(gpu_peak) if gpu_peak is not None else None),
+        ) if self._capture_memory else None
+
+        return out, elapsed, mem
+
+    #endregion INTERNAL
 

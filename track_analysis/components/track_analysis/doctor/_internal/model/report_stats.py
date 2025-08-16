@@ -8,3 +8,9 @@ class ReportStats(NamedTuple):
     total_steps: int
     total_time_a: float
     total_time_b: float
+    total_rss_delta_a_bytes: int
+    total_rss_delta_b_bytes: int
+    total_py_peak_a_bytes: int
+    total_py_peak_b_bytes: int
+    total_gpu_peak_a_bytes: int
+    total_gpu_peak_b_bytes: int
