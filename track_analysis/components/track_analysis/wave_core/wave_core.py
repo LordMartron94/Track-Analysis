@@ -515,14 +515,15 @@ class WaveCore:
 
         return 20.0 * log_spec
 
-    @staticmethod
-    def power_to_db_convert(power_stft: np.ndarray, ref: float | Callable = np.max) -> np.ndarray:
+    def power_to_db_convert(self, power_stft: np.ndarray, ref: float | Callable = np.max, epsilon: float = 1e-10, top_threshold_db: float | None = 80) -> np.ndarray:
         """
         Transforms the power stft to decibels using a standard logarithmic function.
 
         Args:
             power_stft: The power stft to be transformed.
             ref: An optional reference for the 0db value. Can be a function (like np.max) or a float.
+            epsilon: A minimum threshold to compute from.
+            top_threshold_db: Threshold the output at `top_threshold_db` below the peak. If set to None, will not clamp.
 
         Returns:
             The transformed power stft in decibels.
@@ -532,10 +533,16 @@ class WaveCore:
         else:
             ref_value = np.abs(ref)
 
-        epsilon = 1e-6
-        log_spec = np.log10(np.maximum(epsilon, power_stft) / np.maximum(epsilon, ref_value))
+        log_spec: np.ndarray = 10.0 * np.log10(np.maximum(epsilon, power_stft))
+        log_spec -= 10.0 * np.log10(np.maximum(epsilon, ref_value))
 
-        return 10.0 * log_spec
+        if top_threshold_db is not None:
+            if top_threshold_db < 0:
+                self._logger.warning(f"Top Threshold DB must be set to a non-negative value, got: '{top_threshold_db}' -- skipping clamp", separator=self._separator)
+                return log_spec
+            log_spec = np.maximum(log_spec, log_spec.max() - top_threshold_db)
+
+        return log_spec
 
     @staticmethod
     def db_to_power_convert(db_stft: np.ndarray) -> np.ndarray:

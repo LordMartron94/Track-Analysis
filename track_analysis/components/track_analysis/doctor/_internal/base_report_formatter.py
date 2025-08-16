@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import List
 
+from track_analysis.components.md_common_python.py_common.time_handling import TimeUtils, TimeFormat
 from track_analysis.components.track_analysis.doctor._internal.model.algorithm_step_report import AlgorithmStepReport
 from track_analysis.components.track_analysis.doctor._internal.model.report_stats import ReportStats
 
@@ -13,6 +14,9 @@ class BaseReportFormatter(ABC):
     like statistics calculation and leaving specific content formatting
     to its subclasses.
     """
+    def __init__(self):
+        self._time_utils = TimeUtils()
+
     def format_report(self, step_reports: List[AlgorithmStepReport]) -> str:
         """Generates a structured report string."""
         if not step_reports:
@@ -55,7 +59,7 @@ class BaseReportFormatter(ABC):
             return f"Algorithm {faster_alg} was faster (other was 0s)."
 
         percent_diff = (time_diff / slower_time) * 100
-        return f"Algorithm {faster_alg} was faster by {time_diff:.4f}s ({percent_diff:.2f}%)."
+        return f"Algorithm {faster_alg} was faster by {self._time_utils.format_time(time_diff, TimeFormat.HMSMilMic, round_digits=6)} ({percent_diff:.2f}%)."
 
     @abstractmethod
     def _get_report_title(self) -> str:

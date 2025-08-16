@@ -1,5 +1,6 @@
 from typing import List
 
+from track_analysis.components.md_common_python.py_common.time_handling import TimeFormat
 from track_analysis.components.track_analysis.doctor._internal.accuracy_report_formatter import AccuracyReportFormatter
 from track_analysis.components.track_analysis.doctor._internal.base_report_formatter import BaseReportFormatter
 from track_analysis.components.track_analysis.doctor._internal.model.algorithm_step_report import AlgorithmStepReport
@@ -47,8 +48,8 @@ class ComprehensiveReportFormatter(BaseReportFormatter):
 
             detail_lines.extend([
                 "  Timing:",
-                f"    - Algorithm A: {report.algorithm_a_time_taken_seconds:.4f}s",
-                f"    - Algorithm B: {report.algorithm_b_time_taken_seconds:.4f}s",
+                f"    - Algorithm A: {self._time_utils.format_time(report.algorithm_a_time_taken_seconds, TimeFormat.HMSMilMic, round_digits=6)}",
+                f"    - Algorithm B: {self._time_utils.format_time(report.algorithm_b_time_taken_seconds, TimeFormat.HMSMilMic, round_digits=6)}",
                 f"    - Comparison: {timing_comparison}",
             ])
 

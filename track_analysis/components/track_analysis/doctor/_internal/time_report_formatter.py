@@ -1,5 +1,6 @@
 from typing import List
 
+from track_analysis.components.md_common_python.py_common.time_handling import TimeFormat
 from track_analysis.components.track_analysis.doctor._internal.base_report_formatter import BaseReportFormatter
 from track_analysis.components.track_analysis.doctor._internal.model.algorithm_step_report import AlgorithmStepReport
 from track_analysis.components.track_analysis.doctor._internal.model.report_stats import ReportStats
@@ -17,8 +18,8 @@ class TimeReportFormatter(BaseReportFormatter):
     def _format_summary(self, stats: ReportStats) -> str:
         """Formats a summary of the total execution times."""
         summary_lines = [
-            f"Total Time (Algorithm A): {stats.total_time_a:.4f}s",
-            f"Total Time (Algorithm B): {stats.total_time_b:.4f}s",
+            f"Total Time (Algorithm A): {self._time_utils.format_time(stats.total_time_a, TimeFormat.HMSMilMic, round_digits=6)}",
+            f"Total Time (Algorithm B): {self._time_utils.format_time(stats.total_time_b, TimeFormat.HMSMilMic, round_digits=6)}",
             self._get_timing_comparison_line(stats.total_time_a, stats.total_time_b),
         ]
         return "\n".join(summary_lines)
@@ -33,8 +34,8 @@ class TimeReportFormatter(BaseReportFormatter):
             )
             detail_lines.extend([
                 f"\n--- Step {i+1}: {report.step_name} ---",
-                f"  - Algorithm A: {report.algorithm_a_time_taken_seconds:.4f}s",
-                f"  - Algorithm B: {report.algorithm_b_time_taken_seconds:.4f}s",
+                f"  - Algorithm A: {self._time_utils.format_time(report.algorithm_a_time_taken_seconds, TimeFormat.HMSMilMic, round_digits=6)}",
+                f"  - Algorithm B: {self._time_utils.format_time(report.algorithm_b_time_taken_seconds, TimeFormat.HMSMilMic, round_digits=6)}",
                 f"  - Comparison: {timing_comparison}",
             ])
         return "\n".join(detail_lines).lstrip()
