@@ -252,6 +252,7 @@ class HpssDoctorSetup:
         self.percussive_kernel = self._ensure_min3_then_odd(p_kernel_raw)
         self.frame_size_samples = frame_size
         self.hop_length = hop_size
+        self.num_bins = 2048
 
     @staticmethod
     def _ensure_min3_then_odd(v: int) -> int:
@@ -284,7 +285,8 @@ if __name__ == "__main__":
             our_db_spec, setup.sample_rate,
             frame_size_samples=setup.frame_size_samples, hop_size_samples=setup.hop_length,
             harmonic_kernel_frames=setup.harmonic_kernel, percussive_kernel_bins=setup.percussive_kernel,
-            return_power=False  # dB out
+            return_power=False,  # dB out
+            num_bins=setup.num_bins
         )
 
     def warmup_librosa_median_filter_db():
@@ -343,7 +345,8 @@ if __name__ == "__main__":
             our_db_spec, setup.sample_rate,
             frame_size_samples=setup.frame_size_samples, hop_size_samples=setup.hop_length,
             harmonic_kernel_frames=setup.harmonic_kernel, percussive_kernel_bins=setup.percussive_kernel,
-            return_power=False
+            return_power=False,
+            num_bins=setup.num_bins
         )
 
     def run_librosa_median_filter_db():

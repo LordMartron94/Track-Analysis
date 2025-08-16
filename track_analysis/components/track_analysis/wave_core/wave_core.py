@@ -106,7 +106,7 @@ class WaveCore:
             harmonic_kernel_frames: int | None = None,
             percussive_kernel_bins: int | None = None,
             return_power: bool = True,
-            num_bins: int = 4096
+            num_bins: int = 2048
     ) -> Tuple[np.ndarray, np.ndarray]:
         """Computes harmonic and percussive components using median filtering.
 
@@ -322,7 +322,7 @@ class WaveCore:
                                 median_filter_percussive_band_hz: float = 400.0,
                                 median_filter_harmonic_kernel_frames: int | None = None,
                                 median_filter_percussive_kernel_bins: int | None = None,
-                                median_filter_num_bins: int = 4096,
+                                median_filter_num_bins: int = 2048,
                                 harmonic_mask_margin: float = 1.0,
                                 percussive_mask_margin: float = 6.0) -> Tuple[np.ndarray, np.ndarray]:
         """
@@ -385,8 +385,6 @@ class WaveCore:
             - For performance and modularity, consider calling the underlying
               methods individually if intermediate results will be reused.
         """
-        start = time.perf_counter()
-
         if isinstance(audio, Path):
             audio, sample_rate = self.file_read(audio, output_sample_rate, convert_to_mono=convert_to_mono, output_dtype=dtype)
         else:
@@ -423,10 +421,6 @@ class WaveCore:
             harmonic_margin=harmonic_mask_margin,
             percussive_margin=percussive_mask_margin,
         )
-
-        duration = time.perf_counter() - start
-
-        self._logger.debug(f"Finished processing hpss separation in {self._time_utils.format_time(duration, round_digits=8)}!", separator=self._separator)
 
         return harmonic, percussive
 
