@@ -6,7 +6,6 @@ from track_analysis.components.track_analysis.doctor._internal.model.algorithm_s
 from track_analysis.components.track_analysis.doctor._internal.model.report_stats import ReportStats
 from track_analysis.components.track_analysis.doctor._internal.performance_formatter import PerformanceReportFormatter
 
-
 class ComprehensiveReportFormatter(BaseReportFormatter):
     def __init__(self):
         super().__init__()
@@ -20,10 +19,9 @@ class ComprehensiveReportFormatter(BaseReportFormatter):
         return "Detailed Step Analysis"
 
     def _format_summary(self, stats: ReportStats) -> str:
-        return "\n\n".join([
-            self._accuracy_report_formatter._format_summary(stats),
-            "--- Performance Summary ---\n" + "\n".join(self._performance_report_formatter._format_summary(stats).splitlines()),
-        ])
+        acc = self._accuracy_report_formatter._format_summary(stats)
+        perf = self._performance_report_formatter._format_summary(stats)
+        return "\n\n".join([acc, "--- Performance Summary ---\n" + "\n".join(perf.splitlines())])
 
     def _format_details(self, step_reports: List[AlgorithmStepReport]) -> str:
         acc_details = self._accuracy_report_formatter._format_details(step_reports)

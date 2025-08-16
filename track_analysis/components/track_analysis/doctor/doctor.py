@@ -82,12 +82,26 @@ class Doctor:
             An algorithm step map entry.
         """
 
-        # noinspection PyTypeChecker
         return AlgorithmStepMapEntry(
             step_name=step_name,
             algorithm_a_funcs=to_diagnose_funcs,
             algorithm_b_funcs=reference_funcs,
             accuracy_func=accuracy_func,
+        )
+
+    @staticmethod
+    def preparation_single_algorithm_step_create(
+            step_name: str,
+            funcs: List[Callable[[], T]],
+    ) -> AlgorithmStepMapEntry:
+        """
+        Convenience creator for single-algorithm profiling steps.
+        """
+        return AlgorithmStepMapEntry(
+            step_name=step_name,
+            algorithm_a_funcs=funcs,
+            algorithm_b_funcs=None,
+            accuracy_func=None,
         )
 
     def preparation_algorithm_steps_add(self, steps: List[AlgorithmStepMapEntry]) -> None:
@@ -146,14 +160,25 @@ class Doctor:
 
     #endregion DIAGNOSIS
 
-    #region INTERNAL
+    # region INTERNAL
 
     def _diagnosis_reports_run_and_collect(self) -> List[AlgorithmStepReport]:
         step_reports: List[AlgorithmStepReport] = []
         for algorithm_step in self._algorithm_steps:
             a_out, a_time, a_mem = self._run_with_metrics(algorithm_step.algorithm_a_funcs)
-            b_out, b_time, b_mem = self._run_with_metrics(algorithm_step.algorithm_b_funcs)
-            passed, reason = algorithm_step.accuracy_func(a_out, b_out)
+
+            b_time: Optional[float] = None
+            b_mem: Optional[MemoryStats] = None
+            passed: Optional[bool] = None
+            reason: Optional[str] = None
+
+            if algorithm_step.algorithm_b_funcs:
+                b_out, b_time, b_mem = self._run_with_metrics(algorithm_step.algorithm_b_funcs)
+                if algorithm_step.accuracy_func:
+                    passed, reason = algorithm_step.accuracy_func(a_out, b_out)
+                else:
+                    passed, reason = None, "No accuracy function provided."
+
             step_reports.append(
                 AlgorithmStepReport(
                     step_name=algorithm_step.step_name,
@@ -214,5 +239,5 @@ class Doctor:
 
         return out, elapsed, mem
 
-    #endregion INTERNAL
+    # endregion INTERNAL
 
