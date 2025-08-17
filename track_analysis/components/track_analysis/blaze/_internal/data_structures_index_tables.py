@@ -1,8 +1,9 @@
-import numba
 import numpy as np
 
+from track_analysis.components.track_analysis.blaze._internal.profiling.config import blaze_kernel
 
-@numba.njit(cache=True, fastmath=True)
+
+@blaze_kernel(cache=True, fastmath=True)
 def reflection_index_lookup_table_build(source_length: int, padding_width: int) -> np.ndarray[int]:
     padded_length = source_length + 2 * padding_width
     lookup_table = np.empty(padded_length, dtype=np.int64)

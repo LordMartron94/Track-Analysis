@@ -10,17 +10,18 @@ from track_analysis.components.track_analysis.blaze._internal.data_structures_fe
     fenwick_tree_select_index_by_prefix_sum
 from track_analysis.components.track_analysis.blaze._internal.data_structures_index_tables import \
     reflection_index_lookup_table_build
+from track_analysis.components.track_analysis.blaze._internal.profiling.config import blaze_kernel
 from track_analysis.components.track_analysis.blaze._internal.quantization import quantization_scale_compute, \
     arrays_quantize, arrays_dequantize
 
 
-@numba.njit(cache=True, fastmath=True)
+@blaze_kernel(cache=True, fastmath=True)
 def quantization_bins_validate(num_bins: int):
     if num_bins < 2 or num_bins > 65536:
         raise ValueError("num_bins must be in [2, 65536] for uint16 quantization")
 
 
-@numba.njit(cache=True, fastmath=True)
+@blaze_kernel(cache=True, fastmath=True)
 def median_filter_1d_apply_fenwick_quantized(
         quantized_values: np.ndarray[int],
         reflection_index_lookup: np.ndarray[int],
@@ -62,18 +63,16 @@ def median_filter_1d_apply_fenwick_quantized(
 
 
 # noinspection t
-@numba.njit(parallel=True, fastmath=True, cache=True, inline="always")
+@blaze_kernel(parallel=True, fastmath=True, cache=True, inline="always", debug=True)
 def median_filter_2d_horizontal_pass_fenwick_quantized(
         quantized_input: np.ndarray[int],
         window_length: int,
         number_of_bins: int,
         number_of_rows: int,
-        number_of_columns: int,
+        reflection_index_lookup: np.ndarray[int],
         rows_per_block_hint: int = 0,  # 0 -> auto
 ) -> np.ndarray:
     quantized_output: np.ndarray[int] = np.empty_like(quantized_input) # type: ignore
-    half_window = window_length // 2
-    reflection_index_lookup = reflection_index_lookup_table_build(number_of_columns, half_window)
 
     # Auto rows-per-block: target ≈ 2 × threads, clamped for cache friendliness
     rows_per_block = rows_per_block_hint
@@ -110,24 +109,23 @@ def median_filter_2d_horizontal_pass_fenwick_quantized(
     return quantized_output
 
 # noinspection t
-@numba.njit(parallel=True, fastmath=True, cache=True, inline="always")
+@blaze_kernel(parallel=True, fastmath=True, cache=True, inline="always", debug=True)
 def median_filter_2d_vertical_pass_fenwick_quantized(
         quantized_input: np.ndarray,
         window_length: int,
         number_of_bins: int,
         number_of_rows: int,
         number_of_columns: int,
+        reflection_index_lookup: np.ndarray,
         columns_per_block_hint: int = 0,  # 0 -> auto
 ) -> np.ndarray:
     quantized_output = np.empty_like(quantized_input)
-    half_window = window_length // 2
-    reflection_index_lookup = reflection_index_lookup_table_build(number_of_rows, half_window)
 
     # Auto columns-per-block: target ≈ 2 × threads, clamped for cache friendliness
     columns_per_block = columns_per_block_hint
     if columns_per_block == 0:
         threads = numba.get_num_threads()
-        target_blocks = threads * 2
+        target_blocks = threads
         cp = (number_of_columns + target_blocks - 1) // target_blocks  # ceil
         if cp < 64:
             cp = 64
@@ -168,7 +166,7 @@ def median_filter_2d_vertical_pass_fenwick_quantized(
 
     return quantized_output
 
-@numba.njit(parallel=True, cache=True, fastmath=True)
+@blaze_kernel(parallel=True, cache=True, fastmath=True)
 def median_filter_2d_horizontal_compute(values_f32: np.ndarray, window_length: int, number_of_bins: int = 2**16) -> np.ndarray:
     if values_f32.size == 0:
         return values_f32
@@ -194,12 +192,16 @@ def median_filter_2d_horizontal_compute(values_f32: np.ndarray, window_length: i
         [values_f32],
     )
 
+    half_window = window_length // 2
+    reflection_index_lookup = reflection_index_lookup_table_build(number_of_columns, half_window)
+
     quantized_result = median_filter_2d_horizontal_pass_fenwick_quantized(
         quantized_input=quantized_input, #type: ignore
         window_length=window_length,
         number_of_bins=number_of_bins,
         number_of_rows=number_of_rows,
         number_of_columns=number_of_columns,
+        reflection_index_lookup=reflection_index_lookup,
     )
 
     (dequantized_result,) = arrays_dequantize(
@@ -212,7 +214,7 @@ def median_filter_2d_horizontal_compute(values_f32: np.ndarray, window_length: i
     return dequantized_result
 
 
-@numba.njit(parallel=True, cache=True, fastmath=True)
+@blaze_kernel(parallel=True, cache=True, fastmath=True)
 def median_filter_2d_vertical_compute(values_f32: np.ndarray, window_length: int, number_of_bins: int = 2**16) -> np.ndarray:
     """
     Internal: Vertical (column-wise) median filter over a 2-D float32 array.
@@ -241,12 +243,16 @@ def median_filter_2d_vertical_compute(values_f32: np.ndarray, window_length: int
         [values_f32],
     )
 
+    half_window = window_length // 2
+    reflection_index_lookup = reflection_index_lookup_table_build(number_of_rows, half_window)
+
     quantized_result = median_filter_2d_vertical_pass_fenwick_quantized(
         quantized_input=quantized_input,
         window_length=window_length,
         number_of_bins=number_of_bins,
         number_of_rows=number_of_rows,
         number_of_columns=number_of_columns,
+        reflection_index_lookup=reflection_index_lookup
     )
 
     (dequantized_result,) = arrays_dequantize(
@@ -259,7 +265,7 @@ def median_filter_2d_vertical_compute(values_f32: np.ndarray, window_length: int
     return dequantized_result
 
 
-@numba.njit(parallel=True, fastmath=True)
+@blaze_kernel(fastmath=True)
 def median_filter_2d_both_compute(
         values_f32: np.ndarray,
         horizontal_window_length: int,
@@ -294,13 +300,19 @@ def median_filter_2d_both_compute(
         [values_f32],
     )
 
+    half_window_horizontal = horizontal_window_length // 2
+    reflection_index_lookup_horizontal = reflection_index_lookup_table_build(number_of_columns, half_window_horizontal)
+
     quantized_horizontal = median_filter_2d_horizontal_pass_fenwick_quantized(
         quantized_input=quantized_input, # type: ignore
         window_length=horizontal_window_length,
         number_of_bins=number_of_bins,
         number_of_rows=number_of_rows,
-        number_of_columns=number_of_columns,
+        reflection_index_lookup=reflection_index_lookup_horizontal,
     )
+
+    half_window_vertical = vertical_window_length // 2
+    reflection_index_lookup_vertical = reflection_index_lookup_table_build(number_of_rows, half_window_vertical)
 
     quantized_vertical = median_filter_2d_vertical_pass_fenwick_quantized(
         quantized_input=quantized_input,
@@ -308,6 +320,7 @@ def median_filter_2d_both_compute(
         number_of_bins=number_of_bins,
         number_of_rows=number_of_rows,
         number_of_columns=number_of_columns,
+        reflection_index_lookup=reflection_index_lookup_vertical,
     )
 
     horizontal_f32, vertical_f32 = arrays_dequantize(

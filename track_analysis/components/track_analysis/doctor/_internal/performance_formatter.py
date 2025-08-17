@@ -121,4 +121,12 @@ class PerformanceReportFormatter(BaseReportFormatter):
                     f"| Share of total RSSΔ: {_fmt_pct(b_share_rss)}"
                 )
 
+            if getattr(r, "algorithm_a_memory", None):
+                nrt = r.algorithm_a_memory
+                out.extend([
+                    "NRT (Numba runtime):",
+                    f"  - A: allocΔ={getattr(nrt, 'nrt_allocs_delta', None)} | freeΔ={getattr(nrt, 'nrt_frees_delta', None)} | "
+                    f"mi_allocΔ={getattr(nrt, 'nrt_mi_allocs_delta', None)} | mi_freeΔ={getattr(nrt, 'nrt_mi_frees_delta', None)}",
+                ])
+
         return "\n".join(out).lstrip()

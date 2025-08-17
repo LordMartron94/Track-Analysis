@@ -3,13 +3,15 @@ from typing import Tuple
 import numba
 import numpy as np
 
+from track_analysis.components.track_analysis.blaze._internal.profiling.config import blaze_kernel
 
-@numba.njit(inline='always', fastmath=True)
+
+@blaze_kernel(inline='always', fastmath=True)
 def array_1d_zero_out(array: np.ndarray) -> None:
     array[:] = 0
 
 # noinspection t
-@numba.njit(parallel=True, cache=True, fastmath=True, inline="always")
+@blaze_kernel(parallel=True, cache=True, fastmath=True, inline="always")
 def array_2d_min_max_find(values: np.ndarray) -> Tuple[float, float]:
     number_of_rows = values.shape[0]
     number_of_columns = values.shape[1]

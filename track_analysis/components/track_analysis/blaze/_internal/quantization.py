@@ -1,15 +1,17 @@
-from typing import Tuple, List, Iterable
+from typing import List
 
 import numba
 import numpy as np
 
+from track_analysis.components.track_analysis.blaze._internal.profiling.config import blaze_kernel
 
-@numba.njit(cache=True, fastmath=True, inline="always")
+
+@blaze_kernel(cache=True, fastmath=True, inline="always")
 def quantization_scale_compute(number_of_bins: int, minimum_value: float, maximum_value: float) -> float:
     return (number_of_bins - 1) / (maximum_value - minimum_value)
 
 # noinspection t
-@numba.njit(parallel=True, cache=True, fastmath=True, inline="always")
+@blaze_kernel(parallel=True, cache=True, fastmath=True, inline="always")
 def arrays_quantize(
         minimum_value: float,
         number_of_rows: int,
@@ -39,7 +41,7 @@ def arrays_quantize(
 
     return outputs
 
-@numba.njit(parallel=True, cache=True, fastmath=True, inline="always")
+@blaze_kernel(parallel=True, cache=True, fastmath=True, inline="always")
 def arrays_dequantize(
         minimum_value: float,
         number_of_rows: int,

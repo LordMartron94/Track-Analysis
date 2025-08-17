@@ -11,3 +11,5 @@ logger_builder: HoornLoggerBuilder = HoornLoggerBuilder(
 )
 
 LOGGER: HoornLogger = logger_builder.build_console_output().get_logger(min_level=LogType.DEBUG)
+
+PROFILE_PATH: Path = Path(r"X:\Track Analysis\track_analysis\profiling")

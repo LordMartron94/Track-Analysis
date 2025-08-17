@@ -470,10 +470,11 @@ class Blaze:
     @staticmethod
     def filters_rank_median_passes_2d_horizontal_fenwick_quantized(
             quantized_input: np.ndarray[int],
+            *,
             window_length: int,
             number_of_bins: int,
             number_of_rows: int,
-            number_of_columns: int,
+            reflection_index_lookup: np.ndarray[int],
             rows_per_block_hint: int = 0,
     ) -> np.ndarray:
         """
@@ -496,8 +497,8 @@ class Blaze:
                 (1-based; index 0 unused).
             number_of_rows:
                 Row count of `quantized_input`.
-            number_of_columns:
-                Column count of `quantized_input`.
+            reflection_index_lookup:
+                The index lookup for reflection.
             rows_per_block_hint:
                 Optional block size hint (rows per block). If set to `0`, the routine auto-selects
                 a value targeting roughly twice the number of threads, clamped to `[16, 128]`.
@@ -513,25 +514,27 @@ class Blaze:
             - Generally used internally within the library, but provided publically for convenience.
 
         Example:
-            >>> out = Blaze.filters_rank_median_passes_2d_horizontal_fenwick_quantized(xq, 7, 256, nrows, ncols)
+            >>> out = Blaze.filters_rank_median_passes_2d_horizontal_fenwick_quantized(xq, 7, 256, nrows )
         """
         return median_filter_2d_horizontal_pass_fenwick_quantized(
             quantized_input,
-            window_length,
-            number_of_bins,
-            number_of_rows,
-            number_of_columns,
-            rows_per_block_hint,
+            window_length=window_length,
+            number_of_bins=number_of_bins,
+            number_of_rows=number_of_rows,
+            reflection_index_lookup=reflection_index_lookup,
+            rows_per_block_hint=rows_per_block_hint,
         )
 
 
     @staticmethod
     def filters_rank_median_passes_2d_vertical_fenwick_quantized(
             quantized_input: np.ndarray,
+            *,
             window_length: int,
             number_of_bins: int,
             number_of_rows: int,
             number_of_columns: int,
+            reflection_index_lookup: np.ndarray,
             columns_per_block_hint: int = 0,
     ) -> np.ndarray:
         """
@@ -556,6 +559,8 @@ class Blaze:
                 Row count of `quantized_input`.
             number_of_columns:
                 Column count of `quantized_input`.
+            reflection_index_lookup:
+                The index lookup for reflection.
             columns_per_block_hint:
                 Optional block size hint (columns per block). If set to `0`, the routine auto-selects
                 a value targeting roughly twice the number of threads, clamped to `[64, 256]`.
@@ -572,15 +577,16 @@ class Blaze:
             - Generally used internally within the library, but provided publically for convenience.
 
         Example:
-            >>> out = Blaze.filters_rank_median_passes_2d_vertical_fenwick_quantized(xq, 7, 256, nrows, ncols)
+            >>> out = Blaze.filters_rank_median_passes_2d_vertical_fenwick_quantized(xq, 7, 256, nrows, ncols, reflection_index_lookup)
         """
         return median_filter_2d_vertical_pass_fenwick_quantized(
             quantized_input,
-            window_length,
-            number_of_bins,
-            number_of_rows,
-            number_of_columns,
-            columns_per_block_hint,
+            window_length=window_length,
+            number_of_bins=number_of_bins,
+            number_of_rows=number_of_rows,
+            number_of_columns=number_of_columns,
+            reflection_index_lookup=reflection_index_lookup,
+            columns_per_block_hint=columns_per_block_hint,
         )
 
     #endregion FILTERS / RANK / MEDIAN / PASSES (internal)
@@ -655,6 +661,7 @@ class Blaze:
     @staticmethod
     def filters_rank_median_2d_both_compute(
             values_f32: np.ndarray,
+            *,
             horizontal_window_length: int,
             vertical_window_length: int,
             number_of_bins: int = 2**16,

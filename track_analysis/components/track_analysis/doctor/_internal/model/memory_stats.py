@@ -11,3 +11,12 @@ class MemoryStats:
     py_peak_bytes: int
     py_alloc_count: int
     gpu_peak_bytes: Optional[int] = None
+
+    nrt_allocs_total: Optional[int] = None
+    nrt_frees_total: Optional[int] = None
+    nrt_mi_allocs_total: Optional[int] = None
+    nrt_mi_frees_total: Optional[int] = None
+    nrt_allocs_delta: Optional[int] = None
+    nrt_frees_delta: Optional[int] = None
+    nrt_mi_allocs_delta: Optional[int] = None
+    nrt_mi_frees_delta: Optional[int] = None

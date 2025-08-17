@@ -52,7 +52,11 @@ cache/
 App_Logs
 
 track_analysis/benchmarks/
+track_analysis/profiling/
+
 downloads.csv
 corpus.csv
 
 private_*
+
+.numba_cache

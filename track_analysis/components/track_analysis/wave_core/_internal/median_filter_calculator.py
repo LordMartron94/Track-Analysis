@@ -72,7 +72,7 @@ class MedianFilterCalculator:
         spec_f32 = np.ascontiguousarray(power_db_spectrogram, dtype=np.float32)
 
         (harmonic_f32, percussive_f32) = self._blaze.filters_rank_median_2d_both_compute(
-            spec_f32, kernel_harmonic, kernel_percussive, num_bins
+            spec_f32, horizontal_window_length=kernel_harmonic, vertical_window_length=kernel_percussive, number_of_bins=num_bins
         )
 
         dtype_out = power_db_spectrogram.dtype

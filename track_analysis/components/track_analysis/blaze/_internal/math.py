@@ -1,7 +1,7 @@
-import numba
+from track_analysis.components.track_analysis.blaze._internal.profiling.config import blaze_kernel
 
 
-@numba.njit(inline='always', fastmath=True)
+@blaze_kernel(inline='always', fastmath=True)
 def power_of_two_floor_or_zero(number: int) -> int:
     if number <= 0:
         return 0

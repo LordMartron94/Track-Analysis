@@ -1,17 +1,17 @@
-import numba
 import numpy as np
 
 from track_analysis.components.track_analysis.blaze._internal.math import power_of_two_floor_or_zero
+from track_analysis.components.track_analysis.blaze._internal.profiling.config import blaze_kernel
 
 
-@numba.njit(inline='always', fastmath=True)
+@blaze_kernel(inline='always', fastmath=True)
 def fenwick_tree_update(tree: np.ndarray, index: int, delta: int) -> None:
     index += 1
     while index < tree.shape[0]:
         tree[index] += delta
         index += index & (-index)
 
-@numba.njit(inline='always', fastmath=True)
+@blaze_kernel(inline='always', fastmath=True)
 def fenwick_tree_select_index_by_prefix_sum(fenwick_tree: np.ndarray, target_prefix_sum: int) -> int:
     tree_length = fenwick_tree.shape[0]
     max_valid_index = tree_length - 1
